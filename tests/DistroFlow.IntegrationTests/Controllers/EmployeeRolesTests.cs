@@ -29,7 +29,7 @@ public class EmployeeRolesTests : IClassFixture<ApiIntegrationTestFactory>
         var response = await ChangeRolesAsync(owner, employeeId, EmployeeRoles.DispatchStaff, EmployeeRoles.Approver);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var roles = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data")
+        var roles = (await response.Content.ReadFromJsonAsync<JsonElement>())
             .GetProperty("roles").EnumerateArray().Select(r => r.GetString()!).ToArray();
         Assert.Equal([EmployeeRoles.Approver, EmployeeRoles.DispatchStaff], roles);
     }
@@ -127,7 +127,7 @@ public class EmployeeRolesTests : IClassFixture<ApiIntegrationTestFactory>
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
 
         return (await response.Content.ReadFromJsonAsync<JsonElement>())
-            .GetProperty("data").GetProperty("employee").GetProperty("id").GetGuid();
+            .GetProperty("employee").GetProperty("id").GetGuid();
     }
 
     private async Task<int> CountActiveAdministratorsAsync(Guid tenantId)

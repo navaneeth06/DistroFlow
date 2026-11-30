@@ -36,7 +36,7 @@ public class EmployeesControllerTests : IClassFixture<ApiIntegrationTestFactory>
         var response = await AsAdmin(a).GetAsync(EmployeesUrl);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var list = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data")
+        var list = (await response.Content.ReadFromJsonAsync<JsonElement>())
             .EnumerateArray().ToList();
 
         // Ordered by name: "Anita Rao" before "Ravi Sharma" (the owner).
@@ -61,7 +61,7 @@ public class EmployeesControllerTests : IClassFixture<ApiIntegrationTestFactory>
         var response = await AsAdmin(a).GetAsync($"{EmployeesUrl}/{anita.EmployeeId}");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var data = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data");
+        var data = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("Anita Rao", data.GetProperty("fullName").GetString());
         Assert.Equal(anita.Email, data.GetProperty("email").GetString());
         Assert.Equal([EmployeeRoles.DispatchStaff], RolesOf(data));
@@ -108,7 +108,7 @@ public class EmployeesControllerTests : IClassFixture<ApiIntegrationTestFactory>
             [EmployeeRoles.SalesStaff, EmployeeRoles.Approver], employeeCode: "EMP-7"));
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        var data = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data");
+        var data = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.True(data.GetProperty("inviteEmailSent").GetBoolean());
         var created = data.GetProperty("employee");
         var employeeId = created.GetProperty("id").GetGuid();
@@ -221,7 +221,7 @@ public class EmployeesControllerTests : IClassFixture<ApiIntegrationTestFactory>
         var response = await AsAdmin(a).PostAsJsonAsync(EmployeesUrl, InviteBody(email, "Anita Rao", [EmployeeRoles.SalesStaff]));
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        var data = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data");
+        var data = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.False(data.GetProperty("inviteEmailSent").GetBoolean());
         Assert.Contains(data.GetProperty("employee").GetProperty("id").GetGuid(), await ListIdsAsync(a));
     }
@@ -235,7 +235,7 @@ public class EmployeesControllerTests : IClassFixture<ApiIntegrationTestFactory>
         var response = await AsAdmin(a).PostAsync($"{EmployeesUrl}/{employeeId}/resend-invite", null);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var data = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data");
+        var data = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.True(data.GetProperty("inviteEmailSent").GetBoolean());
         Assert.Equal(2, _factory.Emails.Sent.Count(m => m.To == email)); // original + resent
     }
@@ -287,14 +287,14 @@ public class EmployeesControllerTests : IClassFixture<ApiIntegrationTestFactory>
             new { fullName = "  Anita R. Rao  ", employeeCode = "EMP-9" }); // no phone: cleared
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var data = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data");
+        var data = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("Anita R. Rao", data.GetProperty("fullName").GetString()); // trimmed
         Assert.Equal(JsonValueKind.Null, data.GetProperty("phone").ValueKind);
         Assert.Equal("EMP-9", data.GetProperty("employeeCode").GetString());
         Assert.Equal(email, data.GetProperty("email").GetString()); // email unchanged
         Assert.NotEqual(JsonValueKind.Null, data.GetProperty("updatedAtUtc").ValueKind);
 
-        var reloaded = (await AsAdmin(a).GetFromJsonAsync<JsonElement>($"{EmployeesUrl}/{employeeId}")).GetProperty("data");
+        var reloaded = await AsAdmin(a).GetFromJsonAsync<JsonElement>($"{EmployeesUrl}/{employeeId}");
         Assert.Equal("Anita R. Rao", reloaded.GetProperty("fullName").GetString());
     }
 
@@ -345,7 +345,7 @@ public class EmployeesControllerTests : IClassFixture<ApiIntegrationTestFactory>
         var response = await AsAdmin(a).PutAsJsonAsync($"{EmployeesUrl}/{b.EmployeeId}", new { fullName = "Hijacked" });
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-        var ownerOfB = (await AsAdmin(b).GetFromJsonAsync<JsonElement>($"{EmployeesUrl}/{b.EmployeeId}")).GetProperty("data");
+        var ownerOfB = await AsAdmin(b).GetFromJsonAsync<JsonElement>($"{EmployeesUrl}/{b.EmployeeId}");
         Assert.Equal("Ravi Sharma", ownerOfB.GetProperty("fullName").GetString());
     }
 
@@ -387,7 +387,7 @@ public class EmployeesControllerTests : IClassFixture<ApiIntegrationTestFactory>
         var response = await AsAdmin(admin).PostAsJsonAsync(EmployeesUrl, InviteBody(email, "Anita Rao", [EmployeeRoles.SalesStaff]));
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
 
-        var data = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data");
+        var data = await response.Content.ReadFromJsonAsync<JsonElement>();
         return (data.GetProperty("employee").GetProperty("id").GetGuid(), email);
     }
 
@@ -412,7 +412,7 @@ public class EmployeesControllerTests : IClassFixture<ApiIntegrationTestFactory>
     private async Task<List<Guid>> ListIdsAsync(RegisteredDistributor distributor)
     {
         var list = await AsAdmin(distributor).GetFromJsonAsync<JsonElement>(EmployeesUrl);
-        return list.GetProperty("data").EnumerateArray().Select(e => e.GetProperty("id").GetGuid()).ToList();
+        return list.EnumerateArray().Select(e => e.GetProperty("id").GetGuid()).ToList();
     }
 
     private HttpClient AsAdmin(RegisteredDistributor distributor) =>

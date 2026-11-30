@@ -1,6 +1,7 @@
 using DistroFlow.Application.Common;
 using DistroFlow.Application.DTOs.Employees;
 using DistroFlow.Application.Emails;
+using DistroFlow.Application.Errors;
 using DistroFlow.Application.Interfaces.Email;
 using DistroFlow.Application.Interfaces.Identity;
 using DistroFlow.Application.Interfaces.Persistence;
@@ -13,6 +14,8 @@ using Microsoft.Extensions.Options;
 
 namespace DistroFlow.Application.Services;
 
+// Employees are loaded through the tenant query filter, so another distributor's employee
+// is simply "not found" (404, never 403).
 public class EmployeeService : IEmployeeService
 {
     private readonly IEmployeeRepository _employeeRepository;
@@ -44,7 +47,28 @@ public class EmployeeService : IEmployeeService
         _logger = logger;
     }
 
-    public async Task<InviteEmployeeResult> InviteAsync(
+    public async Task<IReadOnlyList<EmployeeResponse>> ListAsync(CancellationToken cancellationToken = default)
+    {
+        var employees = await _employeeRepository.ListAsync(cancellationToken);
+
+        var userIds = employees.Where(e => e.UserId is not null).Select(e => e.UserId!.Value).ToList();
+        var logins = await _identityService.GetLoginInfoAsync(userIds, cancellationToken);
+
+        return employees
+            .Select(e => MapToResponse(e, e.UserId is { } id ? logins.GetValueOrDefault(id) : null))
+            .ToList();
+    }
+
+    public async Task<Result<EmployeeResponse>> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var employee = await _employeeRepository.GetByIdReadOnlyAsync(id, cancellationToken);
+        if (employee is null)
+            return EmployeeErrors.NotFound;
+
+        return MapToResponse(employee, await LoadLoginAsync(employee.UserId, cancellationToken));
+    }
+
+    public async Task<Result<InviteEmployeeResponse>> InviteAsync(
         InviteEmployeeRequest request,
         CancellationToken cancellationToken = default)
     {
@@ -53,7 +77,6 @@ public class EmployeeService : IEmployeeService
         var tenant = await _tenantRepository.GetByIdReadOnlyAsync(tenantId, cancellationToken)
             ?? throw new InvalidOperationException($"Current tenant {tenantId} not found.");
 
-        // 1. Login + employee + roles together: either all are saved or none.
         Employee employee;
         Guid userId;
         await using (var transaction = await _unitOfWork.BeginTransactionAsync(cancellationToken))
@@ -62,7 +85,7 @@ public class EmployeeService : IEmployeeService
                 tenantId, request.Email, request.Roles, cancellationToken);
 
             if (created.Error?.Type == ErrorType.Conflict)
-                return InviteEmployeeResult.Failure(InviteEmployeeError.EmailInUse);
+                return EmployeeErrors.EmailInUse;
 
             if (!created.IsSuccess)
                 throw new InvalidOperationException($"Unexpected login creation error: {created.Error!.Message}");
@@ -86,38 +109,33 @@ public class EmployeeService : IEmployeeService
             catch (UniqueConstraintViolationException ex)
                 when (ex.ConstraintName == ConstraintNames.EmployeeCodePerTenant)
             {
-                // Leaving without commit rolls back the login created above.
-                return InviteEmployeeResult.Failure(InviteEmployeeError.EmployeeCodeInUse);
+                return EmployeeErrors.EmployeeCodeInUse; // no commit, so the login is rolled back
             }
 
             await transaction.CommitAsync(cancellationToken);
         }
 
-        // 2. Email after commit: the employee exists even if sending fails,
-        //    and the Administrator can resend the invite.
+        // Sent after commit: if it fails the employee still exists and the invite can be resent.
         var emailSent = await TrySendInvitationAsync(employee, userId, request.Email, tenant.Name, cancellationToken);
 
-        var login = await LoadLoginAsync(userId, cancellationToken);
-        return InviteEmployeeResult.Success(new InviteEmployeeResponse
+        return new InviteEmployeeResponse
         {
-            Employee = MapToResponse(employee, login),
+            Employee = MapToResponse(employee, await LoadLoginAsync(userId, cancellationToken)),
             InviteEmailSent = emailSent
-        });
+        };
     }
 
-    public async Task<UpdateEmployeeResult> UpdateAsync(
+    public async Task<Result<EmployeeResponse>> UpdateAsync(
         Guid employeeId,
         UpdateEmployeeRequest request,
         CancellationToken cancellationToken = default)
     {
-        // Tenant filter applies: another distributor's employee is "not found".
         var employee = await _employeeRepository.GetByIdAsync(employeeId, cancellationToken);
         if (employee is null)
-            return UpdateEmployeeResult.Failure(UpdateEmployeeError.NotFound);
+            return EmployeeErrors.NotFound;
 
-        // Checked here to return a clear 409; the domain method enforces it regardless.
         if (employee.Status == EmployeeStatus.Anonymised)
-            return UpdateEmployeeResult.Failure(UpdateEmployeeError.NotEditable);
+            return EmployeeErrors.Anonymised;
 
         employee.UpdateProfile(
             request.FullName.Trim(),
@@ -132,14 +150,13 @@ public class EmployeeService : IEmployeeService
         catch (UniqueConstraintViolationException ex)
             when (ex.ConstraintName == ConstraintNames.EmployeeCodePerTenant)
         {
-            return UpdateEmployeeResult.Failure(UpdateEmployeeError.EmployeeCodeInUse);
+            return EmployeeErrors.EmployeeCodeInUse;
         }
 
-        var login = await LoadLoginAsync(employee.UserId, cancellationToken);
-        return UpdateEmployeeResult.Success(MapToResponse(employee, login));
+        return MapToResponse(employee, await LoadLoginAsync(employee.UserId, cancellationToken));
     }
 
-    public async Task<ChangeEmployeeRolesResult> ChangeRolesAsync(
+    public async Task<Result<EmployeeResponse>> ChangeRolesAsync(
         Guid employeeId,
         ChangeEmployeeRolesRequest request,
         CancellationToken cancellationToken = default)
@@ -148,19 +165,16 @@ public class EmployeeService : IEmployeeService
 
         await using var transaction = await _unitOfWork.BeginTransactionAsync(cancellationToken);
 
-        // 1. Lock this distributor's row. A concurrent role change in the same distributor
-        //    waits here until we commit, so the admin count below cannot be stale.
+        // Serialises admin-affecting changes per distributor, so the admin count below can't be stale.
         await _tenantRepository.LockForUpdateAsync(tenantId, cancellationToken);
 
-        // 2. Load the employee (tenant filter: another distributor's employee is "not found").
         var employee = await _employeeRepository.GetByIdReadOnlyAsync(employeeId, cancellationToken);
         if (employee is null)
-            return ChangeEmployeeRolesResult.Failure(ChangeEmployeeRolesError.NotFound);
+            return EmployeeErrors.NotFound;
 
         if (employee.UserId is not { } userId)
-            return ChangeEmployeeRolesResult.Failure(ChangeEmployeeRolesError.NotEditable);
+            return EmployeeErrors.Anonymised;
 
-        // 3. Check the rule: never remove the last active Administrator.
         var login = await LoadLoginAsync(userId, cancellationToken);
         var removesAdministrator =
             login?.Roles.Contains(EmployeeRoles.Administrator) == true &&
@@ -169,109 +183,93 @@ public class EmployeeService : IEmployeeService
         if (removesAdministrator && employee.IsActive &&
             await _identityService.CountActiveAdministratorsAsync(tenantId, cancellationToken) <= 1)
         {
-            return ChangeEmployeeRolesResult.Failure(ChangeEmployeeRolesError.LastAdministrator);
+            return EmployeeErrors.LastAdministrator;
         }
 
-        // 4. Apply and commit (which also releases the lock).
         await _identityService.ReplaceRolesAsync(userId, request.Roles, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
-        login = await LoadLoginAsync(userId, cancellationToken);
-        return ChangeEmployeeRolesResult.Success(MapToResponse(employee, login));
+        return MapToResponse(employee, await LoadLoginAsync(userId, cancellationToken));
     }
 
-    public async Task<EmployeeStatusChangeResult> DeactivateAsync(
+    public async Task<Result<EmployeeResponse>> DeactivateAsync(
         Guid employeeId,
         CancellationToken cancellationToken = default)
     {
         var tenantId = _currentTenant.RequireTenantId();
 
         await using var transaction = await _unitOfWork.BeginTransactionAsync(cancellationToken);
-
-        // Same protection as role changes: concurrent admin-affecting changes in one
-        // distributor run one at a time, so the admin count below is never stale.
         await _tenantRepository.LockForUpdateAsync(tenantId, cancellationToken);
 
         var employee = await _employeeRepository.GetByIdAsync(employeeId, cancellationToken);
         if (employee is null)
-            return EmployeeStatusChangeResult.Failure(EmployeeStatusChangeError.NotFound);
+            return EmployeeErrors.NotFound;
 
         if (employee.Status == EmployeeStatus.Anonymised || employee.UserId is not { } userId)
-            return EmployeeStatusChangeResult.Failure(EmployeeStatusChangeError.NotEditable);
+            return EmployeeErrors.Anonymised;
 
         var login = await LoadLoginAsync(userId, cancellationToken);
 
-        // Already deactivated: nothing to do (repeating the request is safe).
         if (employee.Status == EmployeeStatus.Deactivated)
-            return EmployeeStatusChangeResult.Success(MapToResponse(employee, login));
+            return MapToResponse(employee, login);
 
         if (login?.Roles.Contains(EmployeeRoles.Administrator) == true &&
             await _identityService.CountActiveAdministratorsAsync(tenantId, cancellationToken) <= 1)
         {
-            return EmployeeStatusChangeResult.Failure(EmployeeStatusChangeError.LastAdministrator);
+            return EmployeeErrors.LastAdministrator;
         }
 
-        // Employee status and login are switched off together, in this one transaction.
         employee.Deactivate(DateTime.UtcNow);
         await _identityService.SetLoginActiveAsync(userId, isActive: false, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
-        return EmployeeStatusChangeResult.Success(MapToResponse(employee, login));
+        return MapToResponse(employee, login);
     }
 
-    public async Task<EmployeeStatusChangeResult> ReactivateAsync(
+    public async Task<Result<EmployeeResponse>> ReactivateAsync(
         Guid employeeId,
         CancellationToken cancellationToken = default)
     {
-        // No tenant lock needed: reactivating can only add administrators, never remove the
-        // last one. The one race that matters (email taken meanwhile) is caught by the
-        // database's unique index on active emails.
+        // No tenant lock: reactivating can't remove an administrator. If the email was taken
+        // in the meantime, the unique index on active emails rejects it.
         await using var transaction = await _unitOfWork.BeginTransactionAsync(cancellationToken);
 
         var employee = await _employeeRepository.GetByIdAsync(employeeId, cancellationToken);
         if (employee is null)
-            return EmployeeStatusChangeResult.Failure(EmployeeStatusChangeError.NotFound);
+            return EmployeeErrors.NotFound;
 
         if (employee.Status == EmployeeStatus.Anonymised || employee.UserId is not { } userId)
-            return EmployeeStatusChangeResult.Failure(EmployeeStatusChangeError.NotEditable);
+            return EmployeeErrors.Anonymised;
 
         if (employee.Status == EmployeeStatus.Active)
-        {
-            // Already active: nothing to do (repeating the request is safe).
-            return EmployeeStatusChangeResult.Success(
-                MapToResponse(employee, await LoadLoginAsync(userId, cancellationToken)));
-        }
+            return MapToResponse(employee, await LoadLoginAsync(userId, cancellationToken));
 
         employee.Reactivate(DateTime.UtcNow);
 
-        if (!(await _identityService.SetLoginActiveAsync(userId, isActive: true, cancellationToken)).IsSuccess)
-        {
-            // Leaving without commit rolls back the employee change too.
-            return EmployeeStatusChangeResult.Failure(EmployeeStatusChangeError.EmailInUse);
-        }
+        var activated = await _identityService.SetLoginActiveAsync(userId, isActive: true, cancellationToken);
+        if (!activated.IsSuccess)
+            return EmployeeErrors.EmailTakenOnReactivate; // no commit, so the employee change is rolled back
 
         await _unitOfWork.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
-        var login = await LoadLoginAsync(userId, cancellationToken);
-        return EmployeeStatusChangeResult.Success(MapToResponse(employee, login));
+        return MapToResponse(employee, await LoadLoginAsync(userId, cancellationToken));
     }
 
-    public async Task<ResendInviteResult> ResendInviteAsync(
+    public async Task<Result<ResendInviteResponse>> ResendInviteAsync(
         Guid employeeId,
         CancellationToken cancellationToken = default)
     {
-        // Tenant filter applies: another distributor's employee is "not found".
         var employee = await _employeeRepository.GetByIdReadOnlyAsync(employeeId, cancellationToken);
         if (employee is null)
-            return ResendInviteResult.Failure(ResendInviteError.NotFound);
+            return EmployeeErrors.NotFound;
 
         if (!employee.IsActive || employee.UserId is not { } userId)
-            return ResendInviteResult.Failure(ResendInviteError.NotActive);
+            return EmployeeErrors.NotActive;
 
         if (await _identityService.HasPasswordAsync(userId, cancellationToken))
-            return ResendInviteResult.Failure(ResendInviteError.AlreadyAccepted);
+            return EmployeeErrors.InviteAlreadyAccepted;
 
         var tenant = await _tenantRepository.GetByIdReadOnlyAsync(employee.TenantId, cancellationToken)
             ?? throw new InvalidOperationException($"Tenant {employee.TenantId} not found.");
@@ -280,7 +278,7 @@ public class EmployeeService : IEmployeeService
             ?? throw new InvalidOperationException($"Login {userId} has no email.");
 
         var sent = await TrySendInvitationAsync(employee, userId, email, tenant.Name, cancellationToken);
-        return ResendInviteResult.Success(sent);
+        return new ResendInviteResponse { InviteEmailSent = sent };
     }
 
     private async Task<bool> TrySendInvitationAsync(
@@ -304,38 +302,10 @@ public class EmployeeService : IEmployeeService
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // Not swallowed: logged as an error and reported to the caller (InviteEmailSent = false).
-            // The employee id is logged, not the email (personal data).
+            // Logged and reported to the caller as InviteEmailSent = false. No email in the log (personal data).
             _logger.LogError(ex, "Invitation email for employee {EmployeeId} could not be sent", employee.Id);
             return false;
         }
-    }
-
-    public async Task<IReadOnlyList<EmployeeResponse>> ListAsync(
-        CancellationToken cancellationToken = default)
-    {
-        // Tenant filter applies: only the caller's distributor's employees come back.
-        var employees = await _employeeRepository.ListAsync(cancellationToken);
-
-        var userIds = employees.Where(e => e.UserId is not null).Select(e => e.UserId!.Value).ToList();
-        var logins = await _identityService.GetLoginInfoAsync(userIds, cancellationToken);
-
-        return employees
-            .Select(e => MapToResponse(e, e.UserId is { } id ? logins.GetValueOrDefault(id) : null))
-            .ToList();
-    }
-
-    public async Task<EmployeeResponse?> GetByIdAsync(
-        Guid id,
-        CancellationToken cancellationToken = default)
-    {
-        // Another distributor's id returns null too, so the API answers 404, never 403:
-        // it must not even reveal that the id exists.
-        var employee = await _employeeRepository.GetByIdReadOnlyAsync(id, cancellationToken);
-        if (employee is null)
-            return null;
-
-        return MapToResponse(employee, await LoadLoginAsync(employee.UserId, cancellationToken));
     }
 
     private async Task<LoginInfo?> LoadLoginAsync(Guid? userId, CancellationToken cancellationToken)
@@ -347,20 +317,17 @@ public class EmployeeService : IEmployeeService
         return logins.GetValueOrDefault(id);
     }
 
-    // Anonymised employees have no login, so login is null: no email or roles.
-    private static EmployeeResponse MapToResponse(Employee employee, LoginInfo? login)
+    // Anonymised employees have no login, so no email or roles.
+    private static EmployeeResponse MapToResponse(Employee employee, LoginInfo? login) => new()
     {
-        return new EmployeeResponse
-        {
-            Id = employee.Id,
-            FullName = employee.FullName,
-            Email = login?.Email,
-            Phone = employee.Phone,
-            EmployeeCode = employee.EmployeeCode,
-            Status = employee.Status.ToString(),
-            Roles = login?.Roles ?? [],
-            CreatedAtUtc = employee.CreatedAtUtc,
-            UpdatedAtUtc = employee.UpdatedAtUtc
-        };
-    }
+        Id = employee.Id,
+        FullName = employee.FullName,
+        Email = login?.Email,
+        Phone = employee.Phone,
+        EmployeeCode = employee.EmployeeCode,
+        Status = employee.Status.ToString(),
+        Roles = login?.Roles ?? [],
+        CreatedAtUtc = employee.CreatedAtUtc,
+        UpdatedAtUtc = employee.UpdatedAtUtc
+    };
 }

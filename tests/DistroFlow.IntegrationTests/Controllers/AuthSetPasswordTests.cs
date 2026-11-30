@@ -161,7 +161,7 @@ public class AuthSetPasswordTests : IClassFixture<ApiIntegrationTestFactory>
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
 
         var employeeId = (await response.Content.ReadFromJsonAsync<JsonElement>())
-            .GetProperty("data").GetProperty("employee").GetProperty("id").GetGuid();
+            .GetProperty("employee").GetProperty("id").GetGuid();
         return new Invitee(employeeId, email);
     }
 

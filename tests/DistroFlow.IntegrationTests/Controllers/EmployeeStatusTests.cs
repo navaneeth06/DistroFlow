@@ -32,7 +32,7 @@ public class EmployeeStatusTests : IClassFixture<ApiIntegrationTestFactory>
         var response = await PostAsync(owner, $"{employee.Id}/deactivate");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var data = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data");
+        var data = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("Deactivated", data.GetProperty("status").GetString());
         Assert.Equal(HttpStatusCode.Unauthorized, (await LoginAsync(employee.Email)).StatusCode);
     }
@@ -126,7 +126,7 @@ public class EmployeeStatusTests : IClassFixture<ApiIntegrationTestFactory>
         var response = await PostAsync(owner, $"{employee.Id}/reactivate");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var data = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data");
+        var data = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("Active", data.GetProperty("status").GetString());
         Assert.Equal(HttpStatusCode.OK, (await LoginAsync(employee.Email)).StatusCode);
     }
@@ -157,8 +157,8 @@ public class EmployeeStatusTests : IClassFixture<ApiIntegrationTestFactory>
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
 
         // Nothing changed at the old employer: still deactivated (the employee change was rolled back).
-        var atOldEmployer = (await TestAuth.CreateClientWithToken(_factory, oldEmployer.AccessToken)
-            .GetFromJsonAsync<JsonElement>($"/api/v1/employees/{employee.Id}")).GetProperty("data");
+        var atOldEmployer = await TestAuth.CreateClientWithToken(_factory, oldEmployer.AccessToken)
+            .GetFromJsonAsync<JsonElement>($"/api/v1/employees/{employee.Id}");
         Assert.Equal("Deactivated", atOldEmployer.GetProperty("status").GetString());
     }
 
@@ -185,7 +185,7 @@ public class EmployeeStatusTests : IClassFixture<ApiIntegrationTestFactory>
         var invite = await InviteAsync(admin, email, role);
         Assert.Equal(HttpStatusCode.Created, invite.StatusCode);
         var employeeId = (await invite.Content.ReadFromJsonAsync<JsonElement>())
-            .GetProperty("data").GetProperty("employee").GetProperty("id").GetGuid();
+            .GetProperty("employee").GetProperty("id").GetGuid();
 
         var (userId, token) = _factory.Emails.SetPasswordLinkTo(email);
         var set = await _anonymous.PostAsJsonAsync("/api/v1/auth/set-password",

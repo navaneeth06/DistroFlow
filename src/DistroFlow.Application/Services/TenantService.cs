@@ -1,5 +1,6 @@
 using DistroFlow.Application.Common;
 using DistroFlow.Application.DTOs.Tenants;
+using DistroFlow.Application.Errors;
 using DistroFlow.Application.Interfaces.Identity;
 using DistroFlow.Application.Interfaces.Persistence;
 using DistroFlow.Application.Interfaces.Repositories;
@@ -24,24 +25,22 @@ public class TenantService : ITenantService
         _currentTenant = currentTenant;
     }
 
-    public async Task<TenantResponse?> GetCurrentAsync(
-        CancellationToken cancellationToken = default)
+    public async Task<Result<TenantResponse>> GetCurrentAsync(CancellationToken cancellationToken = default)
     {
-        var tenant = await _tenantRepository.GetByIdReadOnlyAsync(
-            _currentTenant.RequireTenantId(), cancellationToken);
+        var tenant = await _tenantRepository.GetByIdReadOnlyAsync(_currentTenant.RequireTenantId(), cancellationToken);
+        if (tenant is null)
+            return TenantErrors.NotFound;
 
-        return tenant is null ? null : MapToResponse(tenant);
+        return MapToResponse(tenant);
     }
 
-    public async Task<TenantResponse?> UpdateCurrentAsync(
+    public async Task<Result<TenantResponse>> UpdateCurrentAsync(
         UpdateTenantRequest request,
         CancellationToken cancellationToken = default)
     {
-        var tenant = await _tenantRepository.GetByIdAsync(
-            _currentTenant.RequireTenantId(), cancellationToken);
-
+        var tenant = await _tenantRepository.GetByIdAsync(_currentTenant.RequireTenantId(), cancellationToken);
         if (tenant is null)
-            return null;
+            return TenantErrors.NotFound;
 
         tenant.Name = request.Name.Trim();
         tenant.Email = request.Email.NullIfBlank();
@@ -57,21 +56,18 @@ public class TenantService : ITenantService
         return MapToResponse(tenant);
     }
 
-    private static TenantResponse MapToResponse(Tenant tenant)
+    private static TenantResponse MapToResponse(Tenant tenant) => new()
     {
-        return new TenantResponse
-        {
-            Id = tenant.Id,
-            Name = tenant.Name,
-            Email = tenant.Email,
-            Phone = tenant.Phone,
-            CurrencyCode = tenant.CurrencyCode,
-            InvoicePrefix = tenant.InvoicePrefix,
-            FiscalYearStartMonth = tenant.FiscalYearStartMonth,
-            TimeZoneId = tenant.TimeZoneId,
-            IsActive = tenant.IsActive,
-            CreatedAtUtc = tenant.CreatedAtUtc,
-            UpdatedAtUtc = tenant.UpdatedAtUtc
-        };
-    }
+        Id = tenant.Id,
+        Name = tenant.Name,
+        Email = tenant.Email,
+        Phone = tenant.Phone,
+        CurrencyCode = tenant.CurrencyCode,
+        InvoicePrefix = tenant.InvoicePrefix,
+        FiscalYearStartMonth = tenant.FiscalYearStartMonth,
+        TimeZoneId = tenant.TimeZoneId,
+        IsActive = tenant.IsActive,
+        CreatedAtUtc = tenant.CreatedAtUtc,
+        UpdatedAtUtc = tenant.UpdatedAtUtc
+    };
 }
