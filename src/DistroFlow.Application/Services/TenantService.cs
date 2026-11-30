@@ -28,7 +28,7 @@ public class TenantService : ITenantService
         CancellationToken cancellationToken = default)
     {
         var tenant = await _tenantRepository.GetByIdReadOnlyAsync(
-            CurrentTenantId(), cancellationToken);
+            _currentTenant.RequireTenantId(), cancellationToken);
 
         return tenant is null ? null : MapToResponse(tenant);
     }
@@ -38,7 +38,7 @@ public class TenantService : ITenantService
         CancellationToken cancellationToken = default)
     {
         var tenant = await _tenantRepository.GetByIdAsync(
-            CurrentTenantId(), cancellationToken);
+            _currentTenant.RequireTenantId(), cancellationToken);
 
         if (tenant is null)
             return null;
@@ -56,15 +56,6 @@ public class TenantService : ITenantService
 
         return MapToResponse(tenant);
     }
-
-    /// <summary>
-    /// These endpoints require authentication, so a tenant is always present.
-    /// A missing one means an endpoint was exposed anonymously by mistake: fail loudly.
-    /// </summary>
-    private Guid CurrentTenantId() =>
-        _currentTenant.TenantId
-        ?? throw new InvalidOperationException(
-            "No current tenant. Tenant endpoints must require an authenticated user.");
 
     private static TenantResponse MapToResponse(Tenant tenant)
     {

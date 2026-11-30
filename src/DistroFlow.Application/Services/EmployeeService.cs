@@ -48,8 +48,7 @@ public class EmployeeService : IEmployeeService
         InviteEmployeeRequest request,
         CancellationToken cancellationToken = default)
     {
-        var tenantId = _currentTenant.TenantId
-            ?? throw new InvalidOperationException("Inviting an employee requires an authenticated user.");
+        var tenantId = _currentTenant.RequireTenantId();
 
         var tenant = await _tenantRepository.GetByIdReadOnlyAsync(tenantId, cancellationToken)
             ?? throw new InvalidOperationException($"Current tenant {tenantId} not found.");
@@ -145,8 +144,7 @@ public class EmployeeService : IEmployeeService
         ChangeEmployeeRolesRequest request,
         CancellationToken cancellationToken = default)
     {
-        var tenantId = _currentTenant.TenantId
-            ?? throw new InvalidOperationException("Changing roles requires an authenticated user.");
+        var tenantId = _currentTenant.RequireTenantId();
 
         await using var transaction = await _unitOfWork.BeginTransactionAsync(cancellationToken);
 
@@ -186,8 +184,7 @@ public class EmployeeService : IEmployeeService
         Guid employeeId,
         CancellationToken cancellationToken = default)
     {
-        var tenantId = _currentTenant.TenantId
-            ?? throw new InvalidOperationException("Deactivating an employee requires an authenticated user.");
+        var tenantId = _currentTenant.RequireTenantId();
 
         await using var transaction = await _unitOfWork.BeginTransactionAsync(cancellationToken);
 
