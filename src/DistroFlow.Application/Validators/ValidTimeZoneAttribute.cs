@@ -4,16 +4,9 @@ namespace DistroFlow.Application.Validators;
 
 public class ValidTimeZoneAttribute : ValidationAttribute
 {
-    public override bool IsValid(object? value)
-    {
-        if (value is not string timeZoneId)
-            return false;
+    public override bool IsValid(object? value) =>
+        value is string timeZoneId && TimeZoneInfo.TryFindSystemTimeZoneById(timeZoneId, out _);
 
-        return TimeZoneValidator.IsValid(timeZoneId);
-    }
-
-    public override string FormatErrorMessage(string name)
-    {
-        return $"{name} must be a valid system timezone ID.";
-    }
+    public override string FormatErrorMessage(string name) =>
+        $"{name} must be a valid system timezone ID.";
 }
