@@ -74,8 +74,8 @@ public class EmployeeService : IEmployeeService
                 TenantId = tenantId,
                 UserId = userId,
                 FullName = request.FullName.Trim(),
-                Phone = string.IsNullOrWhiteSpace(request.Phone) ? null : request.Phone.Trim(),
-                EmployeeCode = string.IsNullOrWhiteSpace(request.EmployeeCode) ? null : request.EmployeeCode.Trim(),
+                Phone = request.Phone.NullIfBlank(),
+                EmployeeCode = request.EmployeeCode.NullIfBlank(),
                 CreatedAtUtc = DateTime.UtcNow
             };
             _employeeRepository.Add(employee);
@@ -122,8 +122,8 @@ public class EmployeeService : IEmployeeService
 
         employee.UpdateProfile(
             request.FullName.Trim(),
-            string.IsNullOrWhiteSpace(request.Phone) ? null : request.Phone.Trim(),
-            string.IsNullOrWhiteSpace(request.EmployeeCode) ? null : request.EmployeeCode.Trim(),
+            request.Phone.NullIfBlank(),
+            request.EmployeeCode.NullIfBlank(),
             DateTime.UtcNow);
 
         try

@@ -1,3 +1,4 @@
+using DistroFlow.Application.Common;
 using DistroFlow.Application.DTOs.Auth;
 using DistroFlow.Application.Interfaces.Identity;
 using DistroFlow.Application.Interfaces.Persistence;
@@ -118,7 +119,7 @@ public class AuthService : IAuthService
             TenantId = tenant.Id,
             UserId = login.UserId,
             FullName = request.OwnerFullName.Trim(),
-            Phone = string.IsNullOrWhiteSpace(request.OwnerPhone) ? null : request.OwnerPhone.Trim(),
+            Phone = request.OwnerPhone.NullIfBlank(),
             CreatedAtUtc = now
         };
         _employeeRepository.Add(employee);

@@ -1,3 +1,4 @@
+using DistroFlow.Application.Common;
 using DistroFlow.Application.DTOs.Tenants;
 using DistroFlow.Application.Interfaces.Identity;
 using DistroFlow.Application.Interfaces.Persistence;
@@ -43,8 +44,8 @@ public class TenantService : ITenantService
             return null;
 
         tenant.Name = request.Name.Trim();
-        tenant.Email = request.Email?.Trim();
-        tenant.Phone = request.Phone?.Trim();
+        tenant.Email = request.Email.NullIfBlank();
+        tenant.Phone = request.Phone.NullIfBlank();
         tenant.CurrencyCode = request.CurrencyCode.Trim().ToUpperInvariant();
         tenant.InvoicePrefix = request.InvoicePrefix.Trim().ToUpperInvariant();
         tenant.FiscalYearStartMonth = request.FiscalYearStartMonth;
