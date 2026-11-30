@@ -23,7 +23,4 @@ public interface ITenantRepository
     Task LockForUpdateAsync(
         Guid tenantId,
         CancellationToken cancellationToken = default);
-
-    Task SaveChangesAsync(
-        CancellationToken cancellationToken = default);
 }
