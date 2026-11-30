@@ -40,7 +40,8 @@ public class AuthorizationDefaultsTests : IClassFixture<ApiIntegrationTestFactor
         // intended, then add it here so the decision is reviewed in the diff.
         string[] expectedPublic =
         [
-            "GET health/database",
+            "ANY health/live",
+            "ANY health/ready",
             "GET openapi/{documentName}.json",
             "POST api/v1/auth/login",
             "POST api/v1/auth/register",
@@ -60,10 +61,12 @@ public class AuthorizationDefaultsTests : IClassFixture<ApiIntegrationTestFactor
         Assert.Equal(expectedPublic, actualPublic);
     }
 
-    [Fact]
-    public async Task Health_check_is_reachable_without_a_token()
+    [Theory]
+    [InlineData("/health/live")]
+    [InlineData("/health/ready")]
+    public async Task Health_checks_are_reachable_without_a_token(string url)
     {
-        var response = await _anonymous.GetAsync("/health/database");
+        var response = await _anonymous.GetAsync(url);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }

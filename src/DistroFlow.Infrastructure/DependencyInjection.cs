@@ -47,6 +47,7 @@ public static class DependencyInjection
                 "Database connection string 'DefaultConnection' is missing.");
 
         services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
+        services.AddHealthChecks().AddDbContextCheck<AppDbContext>(tags: ["ready"]);
 
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<ITenantRepository, TenantRepository>();

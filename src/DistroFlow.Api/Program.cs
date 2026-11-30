@@ -1,7 +1,7 @@
 using DistroFlow.Api.Extensions;
 using DistroFlow.Application;
 using DistroFlow.Infrastructure;
-using DistroFlow.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -17,19 +17,9 @@ builder.Services.AddFrontendLinks(builder.Configuration);
 var app = builder.Build();
 
 // ---- Request pipeline (what happens to each request, in order) ----
-app.MapGet("/health/database", async (AppDbContext db) =>
-{
-    var canConnect = await db.Database.CanConnectAsync();
-
-    return canConnect
-        ? Results.Ok(new
-        {
-            status = "Connected",
-            database = "distroflow_dev"
-        })
-        : Results.Problem("Unable to connect to PostgreSQL.");
-})
-.AllowAnonymous(); // probed by Docker/monitoring, which have no token
+// Probed by Docker/monitoring, which have no token.
+app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();
+app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = c => c.Tags.Contains("ready") }).AllowAnonymous();
 
 if (app.Environment.IsDevelopment())
 {
