@@ -1,4 +1,3 @@
-
 using DistroFlow.Application.Interfaces.Repositories;
 using DistroFlow.Domain.Entities;
 using DistroFlow.Infrastructure.Persistence;
@@ -51,7 +50,6 @@ public class TenantRepository : ITenantRepository
             throw new InvalidOperationException("LockForUpdateAsync must be called inside a transaction.");
         }
 
-        // Interpolated values become SQL parameters (no SQL injection).
         await _dbContext.Database.ExecuteSqlAsync(
             $"""SELECT 1 FROM "Tenants" WHERE "Id" = {tenantId} FOR UPDATE""",
             cancellationToken);

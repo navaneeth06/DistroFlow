@@ -4,10 +4,7 @@ using DistroFlow.Application.Interfaces.Email;
 
 namespace DistroFlow.IntegrationTests.Infrastructure;
 
-/// <summary>
-/// Records emails instead of sending them, so API tests need no mail server.
-/// Any recipient containing <see cref="FailingRecipientMarker"/> simulates a mail server error.
-/// </summary>
+// A recipient containing FailingRecipientMarker simulates a mail server error.
 public sealed class FakeEmailSender : IEmailSender
 {
     public const string FailingRecipientMarker = "mail-server-down";
@@ -27,11 +24,10 @@ public sealed class FakeEmailSender : IEmailSender
         return Task.CompletedTask;
     }
 
-    /// <summary>The single email sent to this address (tests share one sender, so filter by recipient).</summary>
+    // Tests share one sender, so filter by recipient.
     public EmailMessage SingleTo(string recipient) =>
         Assert.Single(_sent, m => string.Equals(m.To, recipient, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>userId and token from the set-password link in the latest email to this address.</summary>
     public (Guid UserId, string Token) SetPasswordLinkTo(string recipient)
     {
         var latest = _sent.Last(m => string.Equals(m.To, recipient, StringComparison.OrdinalIgnoreCase));

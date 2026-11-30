@@ -7,10 +7,6 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace DistroFlow.IntegrationTests.Controllers;
 
-/// <summary>
-/// Proves the API is secure by default: login is required everywhere unless an
-/// endpoint is deliberately, visibly public.
-/// </summary>
 public class AuthorizationDefaultsTests : IClassFixture<ApiIntegrationTestFactory>
 {
     private readonly ApiIntegrationTestFactory _factory;
@@ -36,8 +32,7 @@ public class AuthorizationDefaultsTests : IClassFixture<ApiIntegrationTestFactor
     [Fact]
     public void Only_the_expected_endpoints_are_public()
     {
-        // If this fails, a new endpoint allows anonymous access. Make sure that is
-        // intended, then add it here so the decision is reviewed in the diff.
+        // A new public endpoint must be added here on purpose, so it shows up in review.
         string[] expectedPublic =
         [
             "ANY health/live",
@@ -45,7 +40,7 @@ public class AuthorizationDefaultsTests : IClassFixture<ApiIntegrationTestFactor
             "GET openapi/{documentName}.json",
             "POST api/v1/auth/login",
             "POST api/v1/auth/register",
-            "POST api/v1/auth/set-password" // invited employee is not logged in yet; protected by the signed token
+            "POST api/v1/auth/set-password"
         ];
 
         var endpoints = _factory.Services.GetRequiredService<EndpointDataSource>().Endpoints;

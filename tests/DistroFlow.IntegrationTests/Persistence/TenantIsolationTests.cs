@@ -8,9 +8,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace DistroFlow.IntegrationTests.Persistence;
 
-/// <summary>
-/// Proves the global tenant filter: a distributor can never read another distributor's employees.
-/// </summary>
 public class TenantIsolationTests : IClassFixture<ApiIntegrationTestFactory>
 {
     private readonly ApiIntegrationTestFactory _factory;
@@ -63,9 +60,8 @@ public class TenantIsolationTests : IClassFixture<ApiIntegrationTestFactory>
     [Fact]
     public void Every_entity_with_TenantId_has_a_query_filter()
     {
-        // Safety net: when a new tenant-owned entity (Order, Product...) is added,
-        // this fails until it gets a tenant filter.
-        var documentedExceptions = new[] { typeof(ApplicationUser) }; // see CLAUDE.md, Tenancy
+        // Fails when a new tenant-owned entity is added without a tenant filter.
+        var documentedExceptions = new[] { typeof(ApplicationUser) };
 
         using var db = CreateDbContext(tenantId: null);
 
@@ -106,7 +102,6 @@ public class TenantIsolationTests : IClassFixture<ApiIntegrationTestFactory>
         return (data.GetProperty("tenantId").GetGuid(), data.GetProperty("employeeId").GetGuid());
     }
 
-    /// <summary>Stands in for "the logged-in user's tenant" without needing a real request.</summary>
     private sealed class FixedCurrentTenant(Guid? tenantId) : ICurrentTenant
     {
         public Guid? TenantId { get; } = tenantId;

@@ -1,9 +1,6 @@
 namespace DistroFlow.Domain.Constants;
 
-/// <summary>
-/// The fixed set of employee roles. Authorization policies refer to these names,
-/// and they are seeded into the database by a migration.
-/// </summary>
+// Seeded by a migration; changing a name needs a new migration.
 public static class EmployeeRoles
 {
     public const string Administrator = "Administrator";

@@ -117,11 +117,9 @@ public class EmployeesControllerTests : IClassFixture<ApiIntegrationTestFactory>
         Assert.Equal("EMP-7", created.GetProperty("employeeCode").GetString());
         Assert.Equal([EmployeeRoles.Approver, EmployeeRoles.SalesStaff], RolesOf(created));
 
-        // Belongs to the inviting distributor.
         var listed = await AsAdmin(a).GetAsync($"{EmployeesUrl}/{employeeId}");
         Assert.Equal(HttpStatusCode.OK, listed.StatusCode);
 
-        // The email links to the frontend's set-password page with a token that Identity accepts.
         var mail = _factory.Emails.SingleTo(email);
         Assert.Contains("Anita Rao", mail.HtmlBody);
         Assert.Contains(a.BusinessName, mail.Subject);
@@ -391,7 +389,6 @@ public class EmployeesControllerTests : IClassFixture<ApiIntegrationTestFactory>
         return (data.GetProperty("employee").GetProperty("id").GetGuid(), email);
     }
 
-    /// <summary>Test setup until the deactivate endpoint exists.</summary>
     private async Task DeactivateDirectlyAsync(Guid employeeId)
     {
         await using var scope = _factory.Services.CreateAsyncScope();
@@ -421,9 +418,6 @@ public class EmployeesControllerTests : IClassFixture<ApiIntegrationTestFactory>
     private static string[] RolesOf(JsonElement employee) =>
         employee.GetProperty("roles").EnumerateArray().Select(r => r.GetString()!).ToArray();
 
-    /// <summary>
-    /// Test setup until the invite endpoint exists: creates a login and an employee directly.
-    /// </summary>
     private async Task<(Guid EmployeeId, string Email)> AddEmployeeAsync(Guid tenantId, string fullName, string role)
     {
         await using var scope = _factory.Services.CreateAsyncScope();

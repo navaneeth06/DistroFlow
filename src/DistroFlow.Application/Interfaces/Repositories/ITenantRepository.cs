@@ -14,12 +14,8 @@ public interface ITenantRepository
         Guid id,
         CancellationToken cancellationToken = default);
 
-    /// <summary>
-    /// Locks the tenant's row until the current transaction ends (SELECT ... FOR UPDATE).
-    /// Other transactions that lock the same tenant wait, so changes that must see each
-    /// other's results (e.g. "at least one administrator") run one at a time per tenant.
-    /// Must be called inside a transaction.
-    /// </summary>
+    // SELECT ... FOR UPDATE on the tenant row, held until the transaction ends.
+    // Makes changes like "keep at least one administrator" run one at a time per tenant.
     Task LockForUpdateAsync(
         Guid tenantId,
         CancellationToken cancellationToken = default);

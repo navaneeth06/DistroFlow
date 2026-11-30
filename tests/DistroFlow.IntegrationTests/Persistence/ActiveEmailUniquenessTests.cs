@@ -8,10 +8,6 @@ using Npgsql;
 
 namespace DistroFlow.IntegrationTests.Persistence;
 
-/// <summary>
-/// Proves the database (not just application code) enforces:
-/// an email belongs to at most one active login account at a time.
-/// </summary>
 public class ActiveEmailUniquenessTests : IClassFixture<ApiIntegrationTestFactory>
 {
     private readonly ApiIntegrationTestFactory _factory;

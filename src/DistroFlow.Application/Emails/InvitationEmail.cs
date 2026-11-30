@@ -3,12 +3,11 @@ using DistroFlow.Application.Interfaces.Email;
 
 namespace DistroFlow.Application.Emails;
 
-/// <summary>The email an invited employee receives, with the link to set their password.</summary>
 public static class InvitationEmail
 {
     public static EmailMessage Create(string to, string employeeName, string distributorName, string setPasswordLink)
     {
-        // Names come from user input: encode them so they can never become HTML/script in the email.
+        // Names are user input, so encode them before putting them in HTML.
         var name = WebUtility.HtmlEncode(employeeName);
         var distributor = WebUtility.HtmlEncode(distributorName);
         var link = WebUtility.HtmlEncode(setPasswordLink);

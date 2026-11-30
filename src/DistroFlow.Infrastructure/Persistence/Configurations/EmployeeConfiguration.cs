@@ -11,8 +11,7 @@ public class EmployeeConfiguration : IEntityTypeConfiguration<Employee>
     {
         builder.HasKey(e => e.Id);
 
-        // Lets future tables use composite (TenantId, EmployeeId) foreign keys,
-        // so a row can never reference another tenant's employee.
+        // For composite (TenantId, EmployeeId) foreign keys: no row can point at another tenant's employee.
         builder.HasAlternateKey(e => new { e.TenantId, e.Id });
 
         builder.Property(e => e.FullName)
@@ -40,7 +39,7 @@ public class EmployeeConfiguration : IEntityTypeConfiguration<Employee>
             .HasForeignKey(e => e.TenantId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        // Deleting the login account (erasure) keeps the employee row for history.
+        // Erasing the login keeps the employee row for history.
         builder.HasOne<ApplicationUser>()
             .WithOne()
             .HasForeignKey<Employee>(e => e.UserId)

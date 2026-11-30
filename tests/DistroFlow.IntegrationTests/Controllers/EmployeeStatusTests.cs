@@ -8,7 +8,6 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace DistroFlow.IntegrationTests.Controllers;
 
-/// <summary>Deactivating (and later reactivating) employees.</summary>
 public class EmployeeStatusTests : IClassFixture<ApiIntegrationTestFactory>
 {
     private const string EmployeePassword = "Empl0yee!Passw0rd";
@@ -52,7 +51,6 @@ public class EmployeeStatusTests : IClassFixture<ApiIntegrationTestFactory>
     [Fact]
     public async Task Deactivated_employees_email_can_be_used_by_another_distributor()
     {
-        // Your rule: once someone leaves (deactivated), they can join another distributor.
         var oldEmployer = await TestAuth.RegisterAndLoginAsync(_anonymous);
         var employee = await InviteAndAcceptAsync(oldEmployer, EmployeeRoles.SalesStaff);
         var newEmployer = await TestAuth.RegisterAndLoginAsync(_anonymous);
@@ -145,7 +143,6 @@ public class EmployeeStatusTests : IClassFixture<ApiIntegrationTestFactory>
     [Fact]
     public async Task Reactivating_fails_when_the_email_is_now_active_at_another_distributor()
     {
-        // The person left the old job, joined another distributor, then the old one tries to bring them back.
         var oldEmployer = await TestAuth.RegisterAndLoginAsync(_anonymous);
         var employee = await InviteAndAcceptAsync(oldEmployer, EmployeeRoles.SalesStaff);
         await PostAsync(oldEmployer, $"{employee.Id}/deactivate");
@@ -156,7 +153,7 @@ public class EmployeeStatusTests : IClassFixture<ApiIntegrationTestFactory>
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
 
-        // Nothing changed at the old employer: still deactivated (the employee change was rolled back).
+        // The employee change was rolled back too.
         var atOldEmployer = await TestAuth.CreateClientWithToken(_factory, oldEmployer.AccessToken)
             .GetFromJsonAsync<JsonElement>($"/api/v1/employees/{employee.Id}");
         Assert.Equal("Deactivated", atOldEmployer.GetProperty("status").GetString());
@@ -178,7 +175,6 @@ public class EmployeeStatusTests : IClassFixture<ApiIntegrationTestFactory>
 
     private sealed record AcceptedEmployee(Guid Id, string Email);
 
-    /// <summary>Invites an employee and sets their password via the emailed link, like a real person would.</summary>
     private async Task<AcceptedEmployee> InviteAndAcceptAsync(RegisteredDistributor admin, string role)
     {
         var email = $"status-{Guid.NewGuid():N}@example.com";

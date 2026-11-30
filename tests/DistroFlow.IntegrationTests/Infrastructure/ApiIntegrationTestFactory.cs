@@ -35,7 +35,6 @@ public class ApiIntegrationTestFactory
         await dbContext.Database.MigrateAsync();
     }
 
-    /// <summary>Test-only key; real keys come from user-secrets or environment variables.</summary>
     public const string JwtSigningKey = "integration-tests-signing-key-not-a-real-secret-0123456789";
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -50,13 +49,11 @@ public class ApiIntegrationTestFactory
         services.AddDbContext<AppDbContext>(options =>
             options.UseNpgsql(_postgres.GetConnectionString()));
 
-        // Record emails in memory instead of sending them over SMTP.
         services.RemoveAll<IEmailSender>();
         services.AddSingleton<IEmailSender>(Emails);
     });
 }
 
-    /// <summary>Emails "sent" by the API during tests.</summary>
     public FakeEmailSender Emails { get; } = new();
 
     public new async Task DisposeAsync()

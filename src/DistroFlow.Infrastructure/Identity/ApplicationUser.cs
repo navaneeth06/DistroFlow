@@ -14,10 +14,7 @@ public class ApplicationUser : IdentityUser<Guid>
 
     public Tenant Tenant { get; set; } = null!;
 
-    /// <summary>
-    /// Mirrors <see cref="Employee.Status"/> == Active. Kept on the login row so the database
-    /// can enforce "an email belongs to at most one active account" with a partial unique index
-    /// (an index cannot look at the Employees table). Updated in the same transaction as the employee.
-    /// </summary>
+    // Mirrors the employee's status so a partial unique index can enforce
+    // "one active account per email" (an index can't look at another table).
     public bool IsActive { get; set; } = true;
 }

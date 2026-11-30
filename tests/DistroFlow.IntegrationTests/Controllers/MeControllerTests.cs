@@ -12,9 +12,6 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace DistroFlow.IntegrationTests.Controllers;
 
-/// <summary>
-/// End-to-end proof that bearer authentication accepts only tokens we issued, unmodified and unexpired.
-/// </summary>
 public class MeControllerTests : IClassFixture<ApiIntegrationTestFactory>
 {
     private const string MeUrl = "/api/v1/me";

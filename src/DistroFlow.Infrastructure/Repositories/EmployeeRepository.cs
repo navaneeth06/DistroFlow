@@ -50,9 +50,7 @@ public class EmployeeRepository : IEmployeeRepository
         CancellationToken cancellationToken = default)
     {
         return await _dbContext.Employees
-            // At login nobody is authenticated yet, so there is no current tenant and the
-            // tenant filter would hide every row. Safe here: the user id comes from a
-            // successful password check, and the result is never returned to the caller.
+            // No tenant exists before login. Safe: the user id comes from a successful password check.
             .IgnoreQueryFilters()
             .AsNoTracking()
             .SingleOrDefaultAsync(e => e.UserId == userId, cancellationToken);

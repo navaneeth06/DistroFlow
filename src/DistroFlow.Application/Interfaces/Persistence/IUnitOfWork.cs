@@ -1,17 +1,11 @@
 namespace DistroFlow.Application.Interfaces.Persistence;
 
-/// <summary>
-/// Saves pending changes and groups several saves into one database transaction.
-/// All repositories in a request share the same DbContext, so one transaction covers them all.
-/// </summary>
+// All repositories in a request share one DbContext, so one transaction covers them all.
 public interface IUnitOfWork
 {
     Task SaveChangesAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>
-    /// Starts a transaction. Call <see cref="ITransaction.CommitAsync"/> to keep the changes;
-    /// disposing without committing rolls everything back.
-    /// </summary>
+    // Disposing without CommitAsync rolls back.
     Task<ITransaction> BeginTransactionAsync(CancellationToken cancellationToken = default);
 }
 

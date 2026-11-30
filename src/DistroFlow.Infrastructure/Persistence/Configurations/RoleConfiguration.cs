@@ -5,11 +5,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace DistroFlow.Infrastructure.Persistence.Configurations;
 
-/// <summary>
-/// Seeds the fixed employee roles as reference data in a migration.
-/// Ids and concurrency stamps are constants so the migration is deterministic
-/// (EF would otherwise generate a new migration every time).
-/// </summary>
+// Fixed ids and stamps, otherwise EF generates a new migration every time.
 public class RoleConfiguration : IEntityTypeConfiguration<IdentityRole<Guid>>
 {
     public void Configure(EntityTypeBuilder<IdentityRole<Guid>> builder)

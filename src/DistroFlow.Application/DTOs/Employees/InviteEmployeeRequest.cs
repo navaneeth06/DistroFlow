@@ -3,9 +3,6 @@ using DistroFlow.Application.Validators;
 
 namespace DistroFlow.Application.DTOs.Employees;
 
-/// <summary>
-/// An Administrator adds an employee. No password: the employee sets it via the emailed link.
-/// </summary>
 public class InviteEmployeeRequest
 {
     [Required]

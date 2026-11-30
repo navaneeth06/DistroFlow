@@ -15,9 +15,6 @@ namespace DistroFlow.Infrastructure;
 
 public static class DependencyInjection
 {
-    /// <summary>
-    /// Registers everything that talks to the outside world: database, Identity, token issuing.
-    /// </summary>
     public static IServiceCollection AddInfrastructure(
         this IServiceCollection services,
         IConfiguration configuration)
@@ -56,16 +53,13 @@ public static class DependencyInjection
 
     private static void AddIdentityServices(this IServiceCollection services)
     {
-        // UserManager/RoleManager backed by EF Core. AddIdentityCore (not AddIdentity)
-        // skips cookie/UI defaults; the API authenticates with JWT bearer tokens instead.
+        // AddIdentityCore, not AddIdentity: no cookies or UI, the API uses JWT bearer tokens.
         services
             .AddIdentityCore<ApplicationUser>(options =>
             {
-                // Password policy for every path that sets a password (register, invite, change).
                 options.Password.RequiredLength = 8;
 
-                // Email is the login. Uniqueness among *active* accounts is enforced by a
-                // partial unique index in the database, so Identity's global check stays off.
+                // Uniqueness among active accounts is a partial unique index in the database.
                 options.User.RequireUniqueEmail = false;
 
                 options.Lockout.AllowedForNewUsers = true;
@@ -74,10 +68,8 @@ public static class DependencyInjection
             })
             .AddRoles<IdentityRole<Guid>>()
             .AddEntityFrameworkStores<AppDbContext>()
-            // Signed, single-use tokens for invite / set-password links.
             .AddDefaultTokenProviders();
 
-        // Invite links stay valid for 3 days.
         services.Configure<DataProtectionTokenProviderOptions>(options =>
             options.TokenLifespan = TimeSpan.FromDays(3));
 
@@ -86,7 +78,7 @@ public static class DependencyInjection
 
     private static void AddTokenIssuing(this IServiceCollection services, IConfiguration configuration)
     {
-        // The signing key is a secret: user-secrets in dev, env var Jwt__SigningKey in prod.
+        // Signing key: user-secrets in dev, env var Jwt__SigningKey in prod.
         services.AddOptions<JwtOptions>()
             .Bind(configuration.GetSection(JwtOptions.SectionName))
             .ValidateDataAnnotations()

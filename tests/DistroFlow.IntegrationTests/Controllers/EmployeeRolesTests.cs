@@ -8,7 +8,6 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace DistroFlow.IntegrationTests.Controllers;
 
-/// <summary>PUT /api/v1/employees/{id}/roles, including the "last administrator" rule under concurrency.</summary>
 public class EmployeeRolesTests : IClassFixture<ApiIntegrationTestFactory>
 {
     private readonly ApiIntegrationTestFactory _factory;
@@ -39,7 +38,6 @@ public class EmployeeRolesTests : IClassFixture<ApiIntegrationTestFactory>
     {
         var owner = await TestAuth.RegisterAndLoginAsync(_anonymous);
 
-        // The owner is the only Administrator and tries to demote themselves.
         var response = await ChangeRolesAsync(owner, owner.EmployeeId, EmployeeRoles.SalesStaff);
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
@@ -84,7 +82,7 @@ public class EmployeeRolesTests : IClassFixture<ApiIntegrationTestFactory>
     [Fact]
     public async Task Two_administrators_demoting_each_other_at_the_same_time_leave_exactly_one()
     {
-        // Several distributors at once, each with two admins, to give a race every chance to happen.
+        // Several distributors at once, to give the race every chance to happen.
         const int distributors = 5;
         var setups = await Task.WhenAll(Enumerable.Range(0, distributors).Select(async _ =>
         {
@@ -93,7 +91,6 @@ public class EmployeeRolesTests : IClassFixture<ApiIntegrationTestFactory>
             return (owner, secondAdmin);
         }));
 
-        // For every distributor, fire both demotions simultaneously.
         var results = await Task.WhenAll(setups.Select(async s =>
         {
             var responses = await Task.WhenAll(

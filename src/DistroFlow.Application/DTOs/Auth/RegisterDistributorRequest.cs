@@ -3,10 +3,6 @@ using DistroFlow.Application.Validators;
 
 namespace DistroFlow.Application.DTOs.Auth;
 
-/// <summary>
-/// Self-signup: creates a distributor (tenant) and its first Administrator.
-/// Currency, invoice prefix and fiscal year use defaults and can be edited later.
-/// </summary>
 public class RegisterDistributorRequest
 {
     [Required]
@@ -31,7 +27,7 @@ public class RegisterDistributorRequest
     [StringLength(256)]
     public string Email { get; set; } = string.Empty;
 
-    /// <summary>Strength rules are enforced by Identity's password policy.</summary>
+    // Strength is checked by Identity's password policy.
     [Required]
     [StringLength(128, MinimumLength = 8)]
     public string Password { get; set; } = string.Empty;

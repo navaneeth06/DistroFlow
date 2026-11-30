@@ -167,16 +167,13 @@ public class AuthLoginTests : IClassFixture<ApiIntegrationTestFactory>
             data.GetProperty("userId").GetGuid());
     }
 
-    /// <summary>
-    /// Deactivates both rows directly; the deactivate endpoint arrives with employee management.
-    /// </summary>
     private async Task DeactivateAsync(RegisteredOwner owner)
     {
         await using var scope = _factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
         var user = await db.Users.SingleAsync(u => u.Id == owner.UserId);
-        // Test setup runs outside any request (no tenant), so bypass the tenant filter.
+        // No request, so no tenant: bypass the filter.
         var employee = await db.Employees.IgnoreQueryFilters().SingleAsync(e => e.Id == owner.EmployeeId);
         user.IsActive = false;
         employee.Deactivate(DateTime.UtcNow);

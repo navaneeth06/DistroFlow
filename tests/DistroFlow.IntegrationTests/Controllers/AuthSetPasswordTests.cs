@@ -12,7 +12,6 @@ using Microsoft.IdentityModel.JsonWebTokens;
 
 namespace DistroFlow.IntegrationTests.Controllers;
 
-/// <summary>The full invite journey: invited → email link → set password → log in.</summary>
 public class AuthSetPasswordTests : IClassFixture<ApiIntegrationTestFactory>
 {
     private const string SetPasswordUrl = "/api/v1/auth/set-password";
@@ -112,7 +111,6 @@ public class AuthSetPasswordTests : IClassFixture<ApiIntegrationTestFactory>
     [Fact]
     public async Task Cannot_be_used_to_reset_the_password_of_an_account_that_already_has_one()
     {
-        // The owner registered with a password. Even with a valid token, this endpoint must refuse.
         var owner = await TestAuth.RegisterAndLoginAsync(_anonymous);
         string token;
         await using (var scope = _factory.Services.CreateAsyncScope())

@@ -3,7 +3,6 @@ using DistroFlow.Domain.Constants;
 
 namespace DistroFlow.Application.Validators;
 
-/// <summary>At least one role, no duplicates, and each one of <see cref="EmployeeRoles.All"/>.</summary>
 public class ValidEmployeeRolesAttribute : ValidationAttribute
 {
     protected override ValidationResult? IsValid(object? value, ValidationContext validationContext)

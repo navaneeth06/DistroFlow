@@ -5,7 +5,6 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// ---- Services (what the app is made of) ----
 builder.Services.AddOpenApi();
 builder.Services.AddApiControllers();
 builder.Services.AddApplication();
@@ -16,7 +15,6 @@ builder.Services.AddFrontendLinks(builder.Configuration);
 
 var app = builder.Build();
 
-// ---- Request pipeline (what happens to each request, in order) ----
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
@@ -38,5 +36,5 @@ app.MapControllers();
 
 app.Run();
 
-// Lets the integration tests reference Program in WebApplicationFactory<Program>.
+// For WebApplicationFactory<Program> in the integration tests.
 public partial class Program { }

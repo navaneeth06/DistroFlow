@@ -6,7 +6,7 @@ public class EmployeeResponse
 
     public string FullName { get; set; } = string.Empty;
 
-    /// <summary>Login email. Null once the employee is anonymised (login deleted).</summary>
+    // Null once the employee is anonymised.
     public string? Email { get; set; }
 
     public string? Phone { get; set; }
