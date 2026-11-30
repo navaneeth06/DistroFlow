@@ -61,13 +61,13 @@ public class EmployeeService : IEmployeeService
             var created = await _identityService.CreateInvitedUserAsync(
                 tenantId, request.Email, request.Roles, cancellationToken);
 
-            if (created.Error == CreateUserError.EmailInUse)
+            if (created.Error?.Type == ErrorType.Conflict)
                 return InviteEmployeeResult.Failure(InviteEmployeeError.EmailInUse);
 
-            if (!created.Succeeded)
-                throw new InvalidOperationException($"Unexpected login creation error: {created.Error}");
+            if (!created.IsSuccess)
+                throw new InvalidOperationException($"Unexpected login creation error: {created.Error!.Message}");
 
-            userId = created.UserId!.Value;
+            userId = created.Value;
             employee = new Employee
             {
                 TenantId = tenantId,
@@ -245,8 +245,7 @@ public class EmployeeService : IEmployeeService
 
         employee.Reactivate(DateTime.UtcNow);
 
-        if (await _identityService.SetLoginActiveAsync(userId, isActive: true, cancellationToken)
-            == SetLoginActiveResult.EmailInUse)
+        if (!(await _identityService.SetLoginActiveAsync(userId, isActive: true, cancellationToken)).IsSuccess)
         {
             // Leaving without commit rolls back the employee change too.
             return EmployeeStatusChangeResult.Failure(EmployeeStatusChangeError.EmailInUse);

@@ -190,7 +190,7 @@ public class EmployeeStatusTests : IClassFixture<ApiIntegrationTestFactory>
         var (userId, token) = _factory.Emails.SetPasswordLinkTo(email);
         var set = await _anonymous.PostAsJsonAsync("/api/v1/auth/set-password",
             new { userId, token, newPassword = EmployeePassword });
-        Assert.Equal(HttpStatusCode.OK, set.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, set.StatusCode);
 
         return new AcceptedEmployee(employeeId, email);
     }

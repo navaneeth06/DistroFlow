@@ -102,7 +102,7 @@ public class TenantIsolationTests : IClassFixture<ApiIntegrationTestFactory>
         });
         response.EnsureSuccessStatusCode();
 
-        var data = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data");
+        var data = await response.Content.ReadFromJsonAsync<JsonElement>();
         return (data.GetProperty("tenantId").GetGuid(), data.GetProperty("employeeId").GetGuid());
     }
 

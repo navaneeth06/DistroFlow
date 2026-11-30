@@ -35,7 +35,7 @@ public class AuthControllerTests : IClassFixture<ApiIntegrationTestFactory>
         var response = await _client.PostAsJsonAsync(RegisterUrl, request);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        var data = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data");
+        var data = await response.Content.ReadFromJsonAsync<JsonElement>();
         var tenantId = data.GetProperty("tenantId").GetGuid();
         var employeeId = data.GetProperty("employeeId").GetGuid();
         var userId = data.GetProperty("userId").GetGuid();
@@ -76,7 +76,7 @@ public class AuthControllerTests : IClassFixture<ApiIntegrationTestFactory>
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.False(body.GetProperty("success").GetBoolean());
+        Assert.Equal(409, body.GetProperty("status").GetInt32());
 
         // The tenant row was inserted before the login failed; the transaction must have rolled it back.
         Assert.False(await TenantExistsAsync(secondBusiness));

@@ -80,4 +80,13 @@ public class AuthorizationDefaultsTests : IClassFixture<ApiIntegrationTestFactor
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
+
+    [Fact]
+    public async Task Errors_are_returned_as_problem_details()
+    {
+        var response = await _anonymous.GetAsync("/api/v1/me");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+    }
 }

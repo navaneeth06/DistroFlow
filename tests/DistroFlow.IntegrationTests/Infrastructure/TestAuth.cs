@@ -36,12 +36,12 @@ public static class TestAuth
             password = Password
         });
         register.EnsureSuccessStatusCode();
-        var data = (await register.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data");
+        var data = await register.Content.ReadFromJsonAsync<JsonElement>();
 
         var login = await client.PostAsJsonAsync("/api/v1/auth/login", new { email, password = Password });
         login.EnsureSuccessStatusCode();
         var token = (await login.Content.ReadFromJsonAsync<JsonElement>())
-            .GetProperty("data").GetProperty("accessToken").GetString()!;
+            .GetProperty("accessToken").GetString()!;
 
         return new RegisteredDistributor(
             data.GetProperty("tenantId").GetGuid(),

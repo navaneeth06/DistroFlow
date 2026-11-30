@@ -38,7 +38,7 @@ public class UnitOfWorkTests : IClassFixture<ApiIntegrationTestFactory>
             db.Employees.Add(new Employee
             {
                 TenantId = tenant.Id,
-                UserId = login.UserId,
+                UserId = login.Value,
                 FullName = name,
                 EmployeeCode = "EMP-1"
             });

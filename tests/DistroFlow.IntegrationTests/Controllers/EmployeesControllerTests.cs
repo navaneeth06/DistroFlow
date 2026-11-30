@@ -432,9 +432,9 @@ public class EmployeesControllerTests : IClassFixture<ApiIntegrationTestFactory>
 
         var email = $"staff-{Guid.NewGuid():N}@example.com";
         var login = await identity.CreateUserAsync(tenantId, email, TestAuth.Password, role);
-        Assert.True(login.Succeeded);
+        Assert.True(login.IsSuccess);
 
-        var employee = new Employee { TenantId = tenantId, UserId = login.UserId, FullName = fullName };
+        var employee = new Employee { TenantId = tenantId, UserId = login.Value, FullName = fullName };
         db.Employees.Add(employee);
         await db.SaveChangesAsync();
 

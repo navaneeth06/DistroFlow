@@ -17,6 +17,9 @@ builder.Services.AddFrontendLinks(builder.Configuration);
 var app = builder.Build();
 
 // ---- Request pipeline (what happens to each request, in order) ----
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+
 // Probed by Docker/monitoring, which have no token.
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();
 app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = c => c.Tags.Contains("ready") }).AllowAnonymous();

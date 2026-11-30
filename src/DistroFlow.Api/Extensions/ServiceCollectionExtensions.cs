@@ -1,12 +1,10 @@
 using System.Text;
 using DistroFlow.Application.Common;
 using DistroFlow.Api.Services;
-using DistroFlow.Application.DTOs.Common;
 using DistroFlow.Application.Interfaces.Identity;
 using DistroFlow.Infrastructure.Identity;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 
@@ -17,23 +15,10 @@ public static class ServiceCollectionExtensions
 {
     public static IServiceCollection AddApiControllers(this IServiceCollection services)
     {
-        services
-            .AddControllers()
-            .ConfigureApiBehaviorOptions(options =>
-            {
-                // Return DTO validation failures ([Required], [EmailAddress], ...) in the ApiResponse shape.
-                options.InvalidModelStateResponseFactory = context =>
-                {
-                    var errors = context.ModelState
-                        .Where(x => x.Value?.Errors.Count > 0)
-                        .ToDictionary(
-                            x => x.Key,
-                            x => x.Value!.Errors.Select(e => e.ErrorMessage).ToArray());
+        services.AddControllers();
 
-                    return new BadRequestObjectResult(
-                        ApiResponse<object>.FailureResponse("Validation failed.", errors));
-                };
-            });
+        // Errors (including validation, 401/403/404 and unhandled exceptions) use RFC 9457 ProblemDetails.
+        services.AddProblemDetails();
 
         return services;
     }
