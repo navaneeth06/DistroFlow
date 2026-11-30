@@ -58,16 +58,16 @@ public class EmployeeService : IEmployeeService
         Guid userId;
         await using (var transaction = await _unitOfWork.BeginTransactionAsync(cancellationToken))
         {
-            var login = await _identityService.CreateInvitedUserAsync(
+            var created = await _identityService.CreateInvitedUserAsync(
                 tenantId, request.Email, request.Roles, cancellationToken);
 
-            if (login.Error == CreateUserError.EmailInUse)
+            if (created.Error == CreateUserError.EmailInUse)
                 return InviteEmployeeResult.Failure(InviteEmployeeError.EmailInUse);
 
-            if (!login.Succeeded)
-                throw new InvalidOperationException($"Unexpected login creation error: {login.Error}");
+            if (!created.Succeeded)
+                throw new InvalidOperationException($"Unexpected login creation error: {created.Error}");
 
-            userId = login.UserId!.Value;
+            userId = created.UserId!.Value;
             employee = new Employee
             {
                 TenantId = tenantId,
@@ -97,10 +97,10 @@ public class EmployeeService : IEmployeeService
         //    and the Administrator can resend the invite.
         var emailSent = await TrySendInvitationAsync(employee, userId, request.Email, tenant.Name, cancellationToken);
 
-        var logins = await _identityService.GetLoginInfoAsync([userId], cancellationToken);
+        var login = await LoadLoginAsync(userId, cancellationToken);
         return InviteEmployeeResult.Success(new InviteEmployeeResponse
         {
-            Employee = MapToResponse(employee, logins),
+            Employee = MapToResponse(employee, login),
             InviteEmailSent = emailSent
         });
     }
@@ -135,8 +135,8 @@ public class EmployeeService : IEmployeeService
             return UpdateEmployeeResult.Failure(UpdateEmployeeError.EmployeeCodeInUse);
         }
 
-        var logins = await LoadLoginsAsync([employee], cancellationToken);
-        return UpdateEmployeeResult.Success(MapToResponse(employee, logins));
+        var login = await LoadLoginAsync(employee.UserId, cancellationToken);
+        return UpdateEmployeeResult.Success(MapToResponse(employee, login));
     }
 
     public async Task<ChangeEmployeeRolesResult> ChangeRolesAsync(
@@ -161,9 +161,9 @@ public class EmployeeService : IEmployeeService
             return ChangeEmployeeRolesResult.Failure(ChangeEmployeeRolesError.NotEditable);
 
         // 3. Check the rule: never remove the last active Administrator.
-        var currentRoles = (await _identityService.GetLoginInfoAsync([userId], cancellationToken))[userId].Roles;
+        var login = await LoadLoginAsync(userId, cancellationToken);
         var removesAdministrator =
-            currentRoles.Contains(EmployeeRoles.Administrator) &&
+            login?.Roles.Contains(EmployeeRoles.Administrator) == true &&
             !request.Roles.Contains(EmployeeRoles.Administrator);
 
         if (removesAdministrator && employee.IsActive &&
@@ -176,8 +176,8 @@ public class EmployeeService : IEmployeeService
         await _identityService.ReplaceRolesAsync(userId, request.Roles, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
-        var logins = await _identityService.GetLoginInfoAsync([userId], cancellationToken);
-        return ChangeEmployeeRolesResult.Success(MapToResponse(employee, logins));
+        login = await LoadLoginAsync(userId, cancellationToken);
+        return ChangeEmployeeRolesResult.Success(MapToResponse(employee, login));
     }
 
     public async Task<EmployeeStatusChangeResult> DeactivateAsync(
@@ -199,13 +199,13 @@ public class EmployeeService : IEmployeeService
         if (employee.Status == EmployeeStatus.Anonymised || employee.UserId is not { } userId)
             return EmployeeStatusChangeResult.Failure(EmployeeStatusChangeError.NotEditable);
 
-        var logins = await _identityService.GetLoginInfoAsync([userId], cancellationToken);
+        var login = await LoadLoginAsync(userId, cancellationToken);
 
         // Already deactivated: nothing to do (repeating the request is safe).
         if (employee.Status == EmployeeStatus.Deactivated)
-            return EmployeeStatusChangeResult.Success(MapToResponse(employee, logins));
+            return EmployeeStatusChangeResult.Success(MapToResponse(employee, login));
 
-        if (logins[userId].Roles.Contains(EmployeeRoles.Administrator) &&
+        if (login?.Roles.Contains(EmployeeRoles.Administrator) == true &&
             await _identityService.CountActiveAdministratorsAsync(tenantId, cancellationToken) <= 1)
         {
             return EmployeeStatusChangeResult.Failure(EmployeeStatusChangeError.LastAdministrator);
@@ -217,7 +217,7 @@ public class EmployeeService : IEmployeeService
         await _unitOfWork.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
-        return EmployeeStatusChangeResult.Success(MapToResponse(employee, logins));
+        return EmployeeStatusChangeResult.Success(MapToResponse(employee, login));
     }
 
     public async Task<EmployeeStatusChangeResult> ReactivateAsync(
@@ -239,8 +239,8 @@ public class EmployeeService : IEmployeeService
         if (employee.Status == EmployeeStatus.Active)
         {
             // Already active: nothing to do (repeating the request is safe).
-            var current = await _identityService.GetLoginInfoAsync([userId], cancellationToken);
-            return EmployeeStatusChangeResult.Success(MapToResponse(employee, current));
+            return EmployeeStatusChangeResult.Success(
+                MapToResponse(employee, await LoadLoginAsync(userId, cancellationToken)));
         }
 
         employee.Reactivate(DateTime.UtcNow);
@@ -255,8 +255,8 @@ public class EmployeeService : IEmployeeService
         await _unitOfWork.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
-        var logins = await _identityService.GetLoginInfoAsync([userId], cancellationToken);
-        return EmployeeStatusChangeResult.Success(MapToResponse(employee, logins));
+        var login = await LoadLoginAsync(userId, cancellationToken);
+        return EmployeeStatusChangeResult.Success(MapToResponse(employee, login));
     }
 
     public async Task<ResendInviteResult> ResendInviteAsync(
@@ -277,8 +277,7 @@ public class EmployeeService : IEmployeeService
         var tenant = await _tenantRepository.GetByIdReadOnlyAsync(employee.TenantId, cancellationToken)
             ?? throw new InvalidOperationException($"Tenant {employee.TenantId} not found.");
 
-        var logins = await _identityService.GetLoginInfoAsync([userId], cancellationToken);
-        var email = logins[userId].Email
+        var email = (await LoadLoginAsync(userId, cancellationToken))?.Email
             ?? throw new InvalidOperationException($"Login {userId} has no email.");
 
         var sent = await TrySendInvitationAsync(employee, userId, email, tenant.Name, cancellationToken);
@@ -319,9 +318,12 @@ public class EmployeeService : IEmployeeService
         // Tenant filter applies: only the caller's distributor's employees come back.
         var employees = await _employeeRepository.ListAsync(cancellationToken);
 
-        var logins = await LoadLoginsAsync(employees, cancellationToken);
+        var userIds = employees.Where(e => e.UserId is not null).Select(e => e.UserId!.Value).ToList();
+        var logins = await _identityService.GetLoginInfoAsync(userIds, cancellationToken);
 
-        return employees.Select(e => MapToResponse(e, logins)).ToList();
+        return employees
+            .Select(e => MapToResponse(e, e.UserId is { } id ? logins.GetValueOrDefault(id) : null))
+            .ToList();
     }
 
     public async Task<EmployeeResponse?> GetByIdAsync(
@@ -334,32 +336,21 @@ public class EmployeeService : IEmployeeService
         if (employee is null)
             return null;
 
-        var logins = await LoadLoginsAsync([employee], cancellationToken);
-
-        return MapToResponse(employee, logins);
+        return MapToResponse(employee, await LoadLoginAsync(employee.UserId, cancellationToken));
     }
 
-    private Task<IReadOnlyDictionary<Guid, LoginInfo>> LoadLoginsAsync(
-        IReadOnlyCollection<Employee> employees,
-        CancellationToken cancellationToken)
+    private async Task<LoginInfo?> LoadLoginAsync(Guid? userId, CancellationToken cancellationToken)
     {
-        var userIds = employees
-            .Where(e => e.UserId is not null)
-            .Select(e => e.UserId!.Value)
-            .ToList();
+        if (userId is not { } id)
+            return null;
 
-        return _identityService.GetLoginInfoAsync(userIds, cancellationToken);
+        var logins = await _identityService.GetLoginInfoAsync([id], cancellationToken);
+        return logins.GetValueOrDefault(id);
     }
 
-    private static EmployeeResponse MapToResponse(
-        Employee employee,
-        IReadOnlyDictionary<Guid, LoginInfo> logins)
+    // Anonymised employees have no login, so login is null: no email or roles.
+    private static EmployeeResponse MapToResponse(Employee employee, LoginInfo? login)
     {
-        // Anonymised employees have no login, so no email or roles.
-        LoginInfo? login = null;
-        if (employee.UserId is { } userId)
-            logins.TryGetValue(userId, out login);
-
         return new EmployeeResponse
         {
             Id = employee.Id,

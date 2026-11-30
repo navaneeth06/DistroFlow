@@ -45,8 +45,7 @@ public class IdentityService : IIdentityService
         Guid userId,
         CancellationToken cancellationToken = default)
     {
-        var user = await _userManager.FindByIdAsync(userId.ToString())
-            ?? throw new InvalidOperationException($"User {userId} not found.");
+        var user = await FindRequiredUserAsync(userId);
 
         // Identity's password-reset token: signed with Data Protection, tied to the user's
         // security stamp (so it stops working once the password is set) and time-limited.
@@ -100,8 +99,7 @@ public class IdentityService : IIdentityService
         IReadOnlyCollection<string> roles,
         CancellationToken cancellationToken = default)
     {
-        var user = await _userManager.FindByIdAsync(userId.ToString())
-            ?? throw new InvalidOperationException($"User {userId} not found.");
+        var user = await FindRequiredUserAsync(userId);
 
         var current = await _userManager.GetRolesAsync(user);
         var toRemove = current.Except(roles).ToList();
@@ -123,8 +121,7 @@ public class IdentityService : IIdentityService
         bool isActive,
         CancellationToken cancellationToken = default)
     {
-        var user = await _userManager.FindByIdAsync(userId.ToString())
-            ?? throw new InvalidOperationException($"User {userId} not found.");
+        var user = await FindRequiredUserAsync(userId);
 
         if (user.IsActive == isActive)
         {
@@ -174,7 +171,11 @@ public class IdentityService : IIdentityService
             .CountAsync(cancellationToken);
     }
 
-    /// <summary>Identity reports failures as results; for these calls a failure is a bug.</summary>
+    private async Task<ApplicationUser> FindRequiredUserAsync(Guid userId) =>
+        await _userManager.FindByIdAsync(userId.ToString())
+        ?? throw new InvalidOperationException($"User {userId} not found.");
+
+    // Identity reports failures as results; for these calls a failure is a bug.
     private static void EnsureSucceeded(IdentityResult result, string action, Guid userId)
     {
         if (!result.Succeeded)
@@ -188,8 +189,7 @@ public class IdentityService : IIdentityService
         Guid userId,
         CancellationToken cancellationToken = default)
     {
-        var user = await _userManager.FindByIdAsync(userId.ToString())
-            ?? throw new InvalidOperationException($"User {userId} not found.");
+        var user = await FindRequiredUserAsync(userId);
 
         return await _userManager.HasPasswordAsync(user);
     }
