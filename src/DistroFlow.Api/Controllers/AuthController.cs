@@ -1,13 +1,16 @@
 using DistroFlow.Api.Extensions;
+using DistroFlow.Api.RateLimiting;
 using DistroFlow.Application.DTOs.Auth;
 using DistroFlow.Application.Interfaces.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace DistroFlow.Api.Controllers;
 
 [ApiController]
 [AllowAnonymous]
+[EnableRateLimiting(AuthRateLimitOptions.PolicyName)]
 [Route("api/v1/auth")]
 public class AuthController : ControllerBase
 {

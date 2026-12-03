@@ -27,6 +27,21 @@ public class EmployeesControllerTests : IClassFixture<ApiIntegrationTestFactory>
     }
 
     [Fact]
+    public async Task List_is_paged()
+    {
+        var a = await TestAuth.RegisterAndLoginAsync(_anonymous);
+        await AddEmployeeAsync(a.TenantId, "Anita Rao", EmployeeRoles.SalesStaff);
+        await AddEmployeeAsync(a.TenantId, "Bala Iyer", EmployeeRoles.DispatchStaff);
+
+        var page = await AsAdmin(a).GetFromJsonAsync<JsonElement>($"{EmployeesUrl}?page=1&pageSize=2");
+
+        Assert.Equal(3, page.GetProperty("totalCount").GetInt32());
+        Assert.Equal(
+            ["Anita Rao", "Bala Iyer"],
+            page.GetProperty("items").EnumerateArray().Select(e => e.GetProperty("fullName").GetString()));
+    }
+
+    [Fact]
     public async Task List_returns_only_own_employees_with_email_and_roles()
     {
         var a = await TestAuth.RegisterAndLoginAsync(_anonymous);
@@ -36,8 +51,9 @@ public class EmployeesControllerTests : IClassFixture<ApiIntegrationTestFactory>
         var response = await AsAdmin(a).GetAsync(EmployeesUrl);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var list = (await response.Content.ReadFromJsonAsync<JsonElement>())
-            .EnumerateArray().ToList();
+        var page = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(2, page.GetProperty("totalCount").GetInt32());
+        var list = page.GetProperty("items").EnumerateArray().ToList();
 
         // Ordered by name: "Anita Rao" before "Ravi Sharma" (the owner).
         Assert.Equal([anita.EmployeeId, a.EmployeeId], list.Select(e => e.GetProperty("id").GetGuid()));
@@ -409,7 +425,7 @@ public class EmployeesControllerTests : IClassFixture<ApiIntegrationTestFactory>
     private async Task<List<Guid>> ListIdsAsync(RegisteredDistributor distributor)
     {
         var list = await AsAdmin(distributor).GetFromJsonAsync<JsonElement>(EmployeesUrl);
-        return list.EnumerateArray().Select(e => e.GetProperty("id").GetGuid()).ToList();
+        return list.GetProperty("items").EnumerateArray().Select(e => e.GetProperty("id").GetGuid()).ToList();
     }
 
     private HttpClient AsAdmin(RegisteredDistributor distributor) =>

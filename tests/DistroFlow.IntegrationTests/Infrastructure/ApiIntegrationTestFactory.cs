@@ -38,21 +38,24 @@ public class ApiIntegrationTestFactory
     public const string JwtSigningKey = "integration-tests-signing-key-not-a-real-secret-0123456789";
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
-{
-    builder.UseSetting("Jwt:SigningKey", JwtSigningKey);
-
-    builder.ConfigureServices(services =>
     {
-        services.RemoveAll<DbContextOptions<AppDbContext>>();
-        services.RemoveAll<AppDbContext>();
+        builder.UseSetting("Jwt:SigningKey", JwtSigningKey);
 
-        services.AddDbContext<AppDbContext>(options =>
-            options.UseNpgsql(_postgres.GetConnectionString()));
+        // Every test request comes from the same "IP", so the real limit would trip other tests.
+        builder.UseSetting("AuthRateLimit:PermitLimit", "10000");
 
-        services.RemoveAll<IEmailSender>();
-        services.AddSingleton<IEmailSender>(Emails);
-    });
-}
+        builder.ConfigureServices(services =>
+        {
+            services.RemoveAll<DbContextOptions<AppDbContext>>();
+            services.RemoveAll<AppDbContext>();
+
+            services.AddDbContext<AppDbContext>(options =>
+                options.UseNpgsql(_postgres.GetConnectionString()));
+
+            services.RemoveAll<IEmailSender>();
+            services.AddSingleton<IEmailSender>(Emails);
+        });
+    }
 
     public FakeEmailSender Emails { get; } = new();
 

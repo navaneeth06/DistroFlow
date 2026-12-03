@@ -1,4 +1,5 @@
 using DistroFlow.Application.Common;
+using DistroFlow.Application.DTOs.Common;
 using DistroFlow.Application.DTOs.Employees;
 using DistroFlow.Application.Emails;
 using DistroFlow.Application.Errors;
@@ -47,16 +48,16 @@ public class EmployeeService : IEmployeeService
         _logger = logger;
     }
 
-    public async Task<IReadOnlyList<EmployeeResponse>> ListAsync(CancellationToken cancellationToken = default)
+    public async Task<PagedResult<EmployeeResponse>> ListAsync(
+        PageRequest request,
+        CancellationToken cancellationToken = default)
     {
-        var employees = await _employeeRepository.ListAsync(cancellationToken);
+        var employees = await _employeeRepository.ListAsync(request.Page, request.PageSize, cancellationToken);
 
-        var userIds = employees.Where(e => e.UserId is not null).Select(e => e.UserId!.Value).ToList();
+        var userIds = employees.Items.Where(e => e.UserId is not null).Select(e => e.UserId!.Value).ToList();
         var logins = await _identityService.GetLoginInfoAsync(userIds, cancellationToken);
 
-        return employees
-            .Select(e => MapToResponse(e, e.UserId is { } id ? logins.GetValueOrDefault(id) : null))
-            .ToList();
+        return employees.Map(e => MapToResponse(e, e.UserId is { } id ? logins.GetValueOrDefault(id) : null));
     }
 
     public async Task<Result<EmployeeResponse>> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)

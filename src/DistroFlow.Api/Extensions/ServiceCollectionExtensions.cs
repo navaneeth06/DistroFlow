@@ -1,5 +1,7 @@
 using System.Text;
+using System.Threading.RateLimiting;
 using DistroFlow.Application.Common;
+using DistroFlow.Api.RateLimiting;
 using DistroFlow.Api.Services;
 using DistroFlow.Application.Interfaces.Identity;
 using DistroFlow.Infrastructure.Identity;
@@ -28,6 +30,35 @@ public static class ServiceCollectionExtensions
             .Bind(configuration.GetSection(FrontendOptions.SectionName))
             .ValidateDataAnnotations()
             .ValidateOnStart();
+
+        return services;
+    }
+
+    // Slows down password guessing and sign-up spam: a fixed number of auth calls per IP per window.
+    public static IServiceCollection AddAuthRateLimiting(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<AuthRateLimitOptions>()
+            .Bind(configuration.GetSection(AuthRateLimitOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        services.AddRateLimiter(options =>
+        {
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+            options.AddPolicy(AuthRateLimitOptions.PolicyName, httpContext =>
+            {
+                var limit = httpContext.RequestServices.GetRequiredService<IOptions<AuthRateLimitOptions>>().Value;
+
+                return RateLimitPartition.GetFixedWindowLimiter(
+                    httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = limit.PermitLimit,
+                        Window = TimeSpan.FromSeconds(limit.WindowSeconds)
+                    });
+            });
+        });
 
         return services;
     }

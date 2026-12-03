@@ -1,3 +1,4 @@
+using DistroFlow.Application.Common;
 using DistroFlow.Application.Interfaces.Repositories;
 using DistroFlow.Domain.Entities;
 using DistroFlow.Infrastructure.Persistence;
@@ -19,14 +20,15 @@ public class EmployeeRepository : IEmployeeRepository
         _dbContext.Employees.Add(employee);
     }
 
-    public async Task<IReadOnlyList<Employee>> ListAsync(
-        CancellationToken cancellationToken = default)
-    {
-        return await _dbContext.Employees
+    public Task<PagedResult<Employee>> ListAsync(
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default) =>
+        _dbContext.Employees
             .AsNoTracking()
             .OrderBy(e => e.FullName)
-            .ToListAsync(cancellationToken);
-    }
+            .ThenBy(e => e.Id)
+            .ToPagedResultAsync(page, pageSize, cancellationToken);
 
     public async Task<Employee?> GetByIdAsync(
         Guid id,
