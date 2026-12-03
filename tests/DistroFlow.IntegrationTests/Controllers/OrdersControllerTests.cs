@@ -231,9 +231,18 @@ public class OrdersControllerTests : IClassFixture<ApiIntegrationTestFactory>
     private async Task<Guid> CreatePriceListAsync(Shop shop, string name) =>
         await PostForIdAsync(shop, "/api/v1/price-lists", new { name });
 
-    private async Task<Guid> CreateRetailerAsync(Shop shop, string code, Guid priceListId) =>
-        await PostForIdAsync(shop, "/api/v1/retailers",
+    // With enough credit that these tests never hit the limit.
+    private async Task<Guid> CreateRetailerAsync(Shop shop, string code, Guid priceListId)
+    {
+        var id = await PostForIdAsync(shop, "/api/v1/retailers",
             new { code, name = $"Store {code}", phone = "+919876543210", priceListId, paymentTermsDays = 30 });
+
+        var response = await AsAdmin(shop).PutAsJsonAsync(
+            $"/api/v1/retailers/{id}/credit-limit", new { creditLimit = 10_000_000m });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        return id;
+    }
 
     private async Task SetPriceAsync(Shop shop, Guid priceListId, Guid productId, decimal price)
     {

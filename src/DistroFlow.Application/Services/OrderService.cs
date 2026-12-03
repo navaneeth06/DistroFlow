@@ -60,8 +60,14 @@ public class OrderService : IOrderService
         PlaceOrderRequest request,
         CancellationToken cancellationToken = default)
     {
+        var tenantId = _currentTenant.RequireTenantId();
+
+        // Orders for the same retailer queue up here, so two at once can't both pass the credit check.
+        await using var transaction = await _unitOfWork.BeginTransactionAsync(cancellationToken);
+        await _retailerRepository.LockForUpdateAsync(tenantId, request.RetailerId!.Value, cancellationToken);
+
         // All lookups are tenant-filtered, so another distributor's retailer or product is "not found".
-        var retailer = await _retailerRepository.GetByIdReadOnlyAsync(request.RetailerId!.Value, cancellationToken);
+        var retailer = await _retailerRepository.GetByIdReadOnlyAsync(request.RetailerId.Value, cancellationToken);
         if (retailer is null)
             return OrderErrors.RetailerNotFound;
 
@@ -75,7 +81,7 @@ public class OrderService : IOrderService
 
         var order = new Order
         {
-            TenantId = _currentTenant.RequireTenantId(),
+            TenantId = tenantId,
             RetailerId = retailer.Id,
             PlacedAtUtc = now
         };
@@ -94,8 +100,13 @@ public class OrderService : IOrderService
             order.AddLine(product, line.Quantity, unitPrice, benefit);
         }
 
+        var outstanding = await _orderRepository.SumOpenOrderTotalsAsync(retailer.Id, cancellationToken);
+        if (outstanding + order.Total > retailer.CreditLimit)
+            return OrderErrors.CreditLimitExceeded(retailer.CreditLimit - outstanding, order.Total);
+
         _orderRepository.Add(order);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         return MapToDetails(order);
     }

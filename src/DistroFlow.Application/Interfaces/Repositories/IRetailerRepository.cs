@@ -13,4 +13,7 @@ public interface IRetailerRepository
     Task<Retailer?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
     Task<Retailer?> GetByIdReadOnlyAsync(Guid id, CancellationToken cancellationToken = default);
+
+    // SELECT ... FOR UPDATE on the retailer row, held until the transaction ends.
+    Task LockForUpdateAsync(Guid tenantId, Guid retailerId, CancellationToken cancellationToken = default);
 }

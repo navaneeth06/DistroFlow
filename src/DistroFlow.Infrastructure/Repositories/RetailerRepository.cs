@@ -32,4 +32,19 @@ public class RetailerRepository : IRetailerRepository
 
     public Task<Retailer?> GetByIdReadOnlyAsync(Guid id, CancellationToken cancellationToken = default) =>
         _dbContext.Retailers.AsNoTracking().SingleOrDefaultAsync(r => r.Id == id, cancellationToken);
+
+    public async Task LockForUpdateAsync(
+        Guid tenantId,
+        Guid retailerId,
+        CancellationToken cancellationToken = default)
+    {
+        // Without a transaction the lock would be released as soon as the statement ends.
+        if (_dbContext.Database.CurrentTransaction is null)
+            throw new InvalidOperationException("LockForUpdateAsync must be called inside a transaction.");
+
+        // Raw SQL skips the query filter, so the tenant check is written out here.
+        await _dbContext.Database.ExecuteSqlAsync(
+            $"""SELECT 1 FROM "Retailers" WHERE "Id" = {retailerId} AND "TenantId" = {tenantId} FOR UPDATE""",
+            cancellationToken);
+    }
 }
