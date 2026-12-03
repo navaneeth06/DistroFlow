@@ -52,3 +52,30 @@ public class AuthRateLimitTests : IClassFixture<StrictRateLimitFactory>
         }
     }
 }
+
+// Its own class, so its own app and limiter: login and link attempts share one budget per IP.
+public class ShopSessionRateLimitTests : IClassFixture<StrictRateLimitFactory>
+{
+    private readonly HttpClient _client;
+
+    public ShopSessionRateLimitTests(StrictRateLimitFactory factory)
+    {
+        _client = factory.CreateClient();
+    }
+
+    [Fact]
+    public async Task Too_many_ordering_link_attempts_return_429()
+    {
+        var attempt = new { token = "guessed-token" };
+
+        for (var i = 0; i < StrictRateLimitFactory.PermitLimit; i++)
+        {
+            var allowed = await _client.PostAsJsonAsync("/api/v1/shop/session", attempt);
+            Assert.Equal(HttpStatusCode.Unauthorized, allowed.StatusCode);
+        }
+
+        var blocked = await _client.PostAsJsonAsync("/api/v1/shop/session", attempt);
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, blocked.StatusCode);
+    }
+}

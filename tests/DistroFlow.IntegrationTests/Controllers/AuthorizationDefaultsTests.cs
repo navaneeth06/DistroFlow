@@ -80,7 +80,8 @@ public class AuthorizationDefaultsTests : IClassFixture<ApiIntegrationTestFactor
             "GET openapi/{documentName}.json",
             "POST api/v1/auth/login",
             "POST api/v1/auth/register",
-            "POST api/v1/auth/set-password"
+            "POST api/v1/auth/set-password",
+            "POST api/v1/shop/session"
         ];
 
         var endpoints = _factory.Services.GetRequiredService<EndpointDataSource>().Endpoints;

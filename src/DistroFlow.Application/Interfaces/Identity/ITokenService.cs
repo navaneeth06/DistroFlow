@@ -3,6 +3,8 @@ namespace DistroFlow.Application.Interfaces.Identity;
 public interface ITokenService
 {
     AccessToken CreateAccessToken(TokenSubject subject);
+
+    AccessToken CreateRetailerToken(Guid tenantId, Guid retailerId);
 }
 
 public sealed record TokenSubject(

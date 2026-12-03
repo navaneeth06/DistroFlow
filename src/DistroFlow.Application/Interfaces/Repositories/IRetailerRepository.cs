@@ -14,6 +14,9 @@ public interface IRetailerRepository
 
     Task<Retailer?> GetByIdReadOnlyAsync(Guid id, CancellationToken cancellationToken = default);
 
+    // Across all distributors: the caller has a link, not a tenant yet.
+    Task<Retailer?> FindByOrderLinkHashAsync(string tokenHash, CancellationToken cancellationToken = default);
+
     // SELECT ... FOR UPDATE on the retailer row, held until the transaction ends.
     Task LockForUpdateAsync(Guid tenantId, Guid retailerId, CancellationToken cancellationToken = default);
 }

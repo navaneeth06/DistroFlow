@@ -33,6 +33,13 @@ public class RetailerRepository : IRetailerRepository
     public Task<Retailer?> GetByIdReadOnlyAsync(Guid id, CancellationToken cancellationToken = default) =>
         _dbContext.Retailers.AsNoTracking().SingleOrDefaultAsync(r => r.Id == id, cancellationToken);
 
+    public Task<Retailer?> FindByOrderLinkHashAsync(string tokenHash, CancellationToken cancellationToken = default) =>
+        // Cross-tenant by design, like login: opening a link is how the tenant becomes known.
+        _dbContext.Retailers
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .SingleOrDefaultAsync(r => r.OrderLinkTokenHash == tokenHash, cancellationToken);
+
     public async Task LockForUpdateAsync(
         Guid tenantId,
         Guid retailerId,
