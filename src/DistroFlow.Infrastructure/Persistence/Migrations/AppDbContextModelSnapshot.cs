@@ -349,6 +349,13 @@ namespace DistroFlow.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<DateTime?>("OrderLinkCreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("OrderLinkTokenHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<int>("PaymentTermsDays")
                         .HasColumnType("integer");
 
@@ -367,6 +374,9 @@ namespace DistroFlow.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("OrderLinkTokenHash")
+                        .IsUnique();
 
                     b.HasIndex("PriceListId");
 

@@ -48,6 +48,16 @@ public class RetailersController : ControllerBase
         CancellationToken cancellationToken) =>
         this.ToActionResult(await _retailerService.UpdateAsync(id, request, cancellationToken));
 
+    [HttpPost("{id:guid}/order-link")]
+    [Authorize(Roles = Managers)]
+    public async Task<IActionResult> CreateOrderLink(Guid id, CancellationToken cancellationToken) =>
+        this.ToActionResult(await _retailerService.CreateOrderLinkAsync(id, cancellationToken));
+
+    [HttpDelete("{id:guid}/order-link")]
+    [Authorize(Roles = Managers)]
+    public async Task<IActionResult> RevokeOrderLink(Guid id, CancellationToken cancellationToken) =>
+        this.ToActionResult(await _retailerService.RevokeOrderLinkAsync(id, cancellationToken));
+
     [HttpPut("{id:guid}/credit-limit")]
     [Authorize(Roles = CreditApprovers)]
     public async Task<IActionResult> SetCreditLimit(

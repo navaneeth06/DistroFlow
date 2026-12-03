@@ -7,6 +7,7 @@ using DistroFlow.Application.Interfaces.Persistence;
 using DistroFlow.Application.Interfaces.Repositories;
 using DistroFlow.Application.Interfaces.Services;
 using DistroFlow.Domain.Entities;
+using Microsoft.Extensions.Options;
 
 namespace DistroFlow.Application.Services;
 
@@ -16,17 +17,20 @@ public class RetailerService : IRetailerService
     private readonly IPriceListRepository _priceListRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICurrentTenant _currentTenant;
+    private readonly FrontendOptions _frontend;
 
     public RetailerService(
         IRetailerRepository retailerRepository,
         IPriceListRepository priceListRepository,
         IUnitOfWork unitOfWork,
-        ICurrentTenant currentTenant)
+        ICurrentTenant currentTenant,
+        IOptions<FrontendOptions> frontendOptions)
     {
         _retailerRepository = retailerRepository;
         _priceListRepository = priceListRepository;
         _unitOfWork = unitOfWork;
         _currentTenant = currentTenant;
+        _frontend = frontendOptions.Value;
     }
 
     public async Task<PagedResult<RetailerResponse>> ListAsync(
@@ -98,6 +102,37 @@ public class RetailerService : IRetailerService
         return MapToResponse(retailer);
     }
 
+    public async Task<Result<OrderLinkResponse>> CreateOrderLinkAsync(
+        Guid id,
+        CancellationToken cancellationToken = default)
+    {
+        var retailer = await _retailerRepository.GetByIdAsync(id, cancellationToken);
+        if (retailer is null)
+            return RetailerErrors.NotFound;
+
+        var (token, hash) = OrderLinkTokens.Create();
+        retailer.SetOrderLink(hash, DateTime.UtcNow);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return new OrderLinkResponse
+        {
+            Url = $"{_frontend.BaseUrl.TrimEnd('/')}/order/{token}",
+            CreatedAtUtc = retailer.OrderLinkCreatedAtUtc!.Value
+        };
+    }
+
+    public async Task<Result> RevokeOrderLinkAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var retailer = await _retailerRepository.GetByIdAsync(id, cancellationToken);
+        if (retailer is null)
+            return RetailerErrors.NotFound;
+
+        retailer.RevokeOrderLink(DateTime.UtcNow);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result.Success();
+    }
+
     private static void Apply(RetailerRequest request, Retailer retailer)
     {
         retailer.Code = request.Code.Trim().ToUpperInvariant();
@@ -135,6 +170,8 @@ public class RetailerService : IRetailerService
         PriceListId = retailer.PriceListId,
         CreditLimit = retailer.CreditLimit,
         PaymentTermsDays = retailer.PaymentTermsDays,
+        HasOrderLink = retailer.OrderLinkTokenHash is not null,
+        OrderLinkCreatedAtUtc = retailer.OrderLinkCreatedAtUtc,
         CreatedAtUtc = retailer.CreatedAtUtc,
         UpdatedAtUtc = retailer.UpdatedAtUtc
     };

@@ -55,4 +55,38 @@ public class RetailerTests
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => new Retailer().SetPaymentTerms(days));
     }
+
+    [Fact]
+    public void SetOrderLink_replaces_the_previous_link()
+    {
+        var retailer = new Retailer();
+        retailer.SetOrderLink("old-hash", Now);
+
+        retailer.SetOrderLink("new-hash", Now.AddHours(1));
+
+        Assert.Equal("new-hash", retailer.OrderLinkTokenHash);
+        Assert.Equal(Now.AddHours(1), retailer.OrderLinkCreatedAtUtc);
+    }
+
+    [Fact]
+    public void RevokeOrderLink_removes_the_link()
+    {
+        var retailer = new Retailer();
+        retailer.SetOrderLink("hash", Now);
+
+        retailer.RevokeOrderLink(Now.AddHours(1));
+
+        Assert.Null(retailer.OrderLinkTokenHash);
+        Assert.Null(retailer.OrderLinkCreatedAtUtc);
+    }
+
+    [Fact]
+    public void Revoking_when_there_is_no_link_does_nothing()
+    {
+        var retailer = new Retailer();
+
+        retailer.RevokeOrderLink(Now);
+
+        Assert.Null(retailer.UpdatedAtUtc);
+    }
 }
