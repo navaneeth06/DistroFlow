@@ -83,6 +83,21 @@ public class RetailerService : IRetailerService
         return await SaveAsync(retailer, cancellationToken);
     }
 
+    public async Task<Result<RetailerResponse>> SetCreditLimitAsync(
+        Guid id,
+        CreditLimitRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var retailer = await _retailerRepository.GetByIdAsync(id, cancellationToken);
+        if (retailer is null)
+            return RetailerErrors.NotFound;
+
+        retailer.SetCreditLimit(request.CreditLimit!.Value, DateTime.UtcNow);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return MapToResponse(retailer);
+    }
+
     private static void Apply(RetailerRequest request, Retailer retailer)
     {
         retailer.Code = request.Code.Trim().ToUpperInvariant();

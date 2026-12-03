@@ -9,12 +9,14 @@ using Microsoft.AspNetCore.Mvc;
 namespace DistroFlow.Api.Controllers;
 
 // Every employee can view retailers; Administrators and Sales Staff manage them.
+// Credit is a separate decision, so only Administrators and Approvers change the limit.
 [ApiController]
 [Authorize]
 [Route("api/v1/retailers")]
 public class RetailersController : ControllerBase
 {
     private const string Managers = EmployeeRoles.Administrator + "," + EmployeeRoles.SalesStaff;
+    private const string CreditApprovers = EmployeeRoles.Administrator + "," + EmployeeRoles.Approver;
 
     private readonly IRetailerService _retailerService;
 
@@ -45,4 +47,12 @@ public class RetailersController : ControllerBase
         [FromBody] RetailerRequest request,
         CancellationToken cancellationToken) =>
         this.ToActionResult(await _retailerService.UpdateAsync(id, request, cancellationToken));
+
+    [HttpPut("{id:guid}/credit-limit")]
+    [Authorize(Roles = CreditApprovers)]
+    public async Task<IActionResult> SetCreditLimit(
+        Guid id,
+        [FromBody] CreditLimitRequest request,
+        CancellationToken cancellationToken) =>
+        this.ToActionResult(await _retailerService.SetCreditLimitAsync(id, request, cancellationToken));
 }

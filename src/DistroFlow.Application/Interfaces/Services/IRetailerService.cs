@@ -16,4 +16,9 @@ public interface IRetailerService
         Guid id,
         RetailerRequest request,
         CancellationToken cancellationToken = default);
+
+    Task<Result<RetailerResponse>> SetCreditLimitAsync(
+        Guid id,
+        CreditLimitRequest request,
+        CancellationToken cancellationToken = default);
 }

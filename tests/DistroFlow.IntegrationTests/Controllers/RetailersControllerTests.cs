@@ -188,6 +188,86 @@ public class RetailersControllerTests : IClassFixture<ApiIntegrationTestFactory>
         Assert.Equal("Chopra Traders", item.GetProperty("name").GetString());
     }
 
+    [Theory]
+    [InlineData(EmployeeRoles.Approver)]
+    [InlineData(EmployeeRoles.Administrator)]
+    public async Task Approver_or_administrator_sets_the_credit_limit(string role)
+    {
+        var admin = await TestAuth.RegisterAndLoginAsync(_anonymous);
+        var priceList = await CreatePriceListAsync(admin, "Retail");
+        var id = await CreateRetailerAsync(admin, "RET-500", priceList);
+
+        var response = await AsRole(admin, role).PutAsJsonAsync(
+            $"{RetailersUrl}/{id}/credit-limit", new { creditLimit = 50_000.50m });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var retailer = await AsAdmin(admin).GetFromJsonAsync<JsonElement>($"{RetailersUrl}/{id}");
+        Assert.Equal(50_000.50m, retailer.GetProperty("creditLimit").GetDecimal());
+    }
+
+    [Theory]
+    [InlineData(EmployeeRoles.SalesStaff)]
+    [InlineData(EmployeeRoles.DispatchStaff)]
+    [InlineData(EmployeeRoles.AccountsStaff)]
+    public async Task Other_roles_cannot_set_the_credit_limit(string role)
+    {
+        var admin = await TestAuth.RegisterAndLoginAsync(_anonymous);
+        var priceList = await CreatePriceListAsync(admin, "Retail");
+        var id = await CreateRetailerAsync(admin, "RET-501", priceList);
+
+        var response = await AsRole(admin, role).PutAsJsonAsync(
+            $"{RetailersUrl}/{id}/credit-limit", new { creditLimit = 1_000m });
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Updating_a_retailer_keeps_its_credit_limit()
+    {
+        var admin = await TestAuth.RegisterAndLoginAsync(_anonymous);
+        var priceList = await CreatePriceListAsync(admin, "Retail");
+        var id = await CreateRetailerAsync(admin, "RET-502", priceList);
+        await AsAdmin(admin).PutAsJsonAsync($"{RetailersUrl}/{id}/credit-limit", new { creditLimit = 20_000m });
+
+        var response = await AsRole(admin, EmployeeRoles.SalesStaff).PutAsJsonAsync(
+            $"{RetailersUrl}/{id}", new { code = "RET-502", name = "Renamed", phone = "+919876543210", priceListId = priceList, creditLimit = 0m });
+
+        Assert.Equal(20_000m, (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("creditLimit").GetDecimal());
+    }
+
+    [Theory]
+    [InlineData("""{ "creditLimit": -1 }""")]
+    [InlineData("""{ "creditLimit": 10.555 }""")]
+    [InlineData("""{ }""")]
+    public async Task Invalid_credit_limit_returns_400(string body)
+    {
+        var admin = await TestAuth.RegisterAndLoginAsync(_anonymous);
+        var priceList = await CreatePriceListAsync(admin, "Retail");
+        var id = await CreateRetailerAsync(admin, "RET-503", priceList);
+
+        var response = await AsAdmin(admin).PutAsync(
+            $"{RetailersUrl}/{id}/credit-limit",
+            new StringContent(body, System.Text.Encoding.UTF8, "application/json"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Cannot_set_credit_limit_of_another_distributors_retailer()
+    {
+        var a = await TestAuth.RegisterAndLoginAsync(_anonymous);
+        var b = await TestAuth.RegisterAndLoginAsync(_anonymous);
+        var priceListOfB = await CreatePriceListAsync(b, "Retail");
+        var retailerOfB = await CreateRetailerAsync(b, "RET-504", priceListOfB);
+
+        var response = await AsAdmin(a).PutAsJsonAsync(
+            $"{RetailersUrl}/{retailerOfB}/credit-limit", new { creditLimit = 1_000_000m });
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        var unchanged = await AsAdmin(b).GetFromJsonAsync<JsonElement>($"{RetailersUrl}/{retailerOfB}");
+        Assert.Equal(0m, unchanged.GetProperty("creditLimit").GetDecimal());
+    }
+
     [Fact]
     public async Task Retailers_require_login()
     {
