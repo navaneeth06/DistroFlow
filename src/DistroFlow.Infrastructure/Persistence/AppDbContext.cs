@@ -13,6 +13,8 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid
 
     public DbSet<Employee> Employees => Set<Employee>();
 
+    public DbSet<Product> Products => Set<Product>();
+
     private readonly ICurrentTenant _currentTenant;
 
     public AppDbContext(DbContextOptions<AppDbContext> options, ICurrentTenant currentTenant)
@@ -35,5 +37,8 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid
         // ApplicationUser is deliberately not filtered: login searches across tenants.
         builder.Entity<Employee>()
             .HasQueryFilter(e => e.TenantId == CurrentTenantId);
+
+        builder.Entity<Product>()
+            .HasQueryFilter(p => p.TenantId == CurrentTenantId);
     }
 }

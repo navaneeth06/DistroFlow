@@ -1,0 +1,176 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using DistroFlow.Domain.Constants;
+using DistroFlow.IntegrationTests.Infrastructure;
+
+namespace DistroFlow.IntegrationTests.Controllers;
+
+public class ProductsControllerTests : IClassFixture<ApiIntegrationTestFactory>
+{
+    private const string ProductsUrl = "/api/v1/products";
+
+    private readonly ApiIntegrationTestFactory _factory;
+    private readonly HttpClient _anonymous;
+
+    public ProductsControllerTests(ApiIntegrationTestFactory factory)
+    {
+        _factory = factory;
+        _anonymous = factory.CreateClient();
+    }
+
+    [Fact]
+    public async Task Administrator_creates_a_product()
+    {
+        var admin = await TestAuth.RegisterAndLoginAsync(_anonymous);
+
+        var response = await AsAdmin(admin).PostAsJsonAsync(ProductsUrl, new
+        {
+            sku = "soap-100g",
+            name = "  Lux Soap 100g ",
+            description = "",
+            unit = ProductUnits.Piece
+        });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var product = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("SOAP-100G", product.GetProperty("sku").GetString());
+        Assert.Equal("Lux Soap 100g", product.GetProperty("name").GetString());
+        Assert.Equal(JsonValueKind.Null, product.GetProperty("description").ValueKind);
+        Assert.Equal("PCS", product.GetProperty("unit").GetString());
+        Assert.True(product.GetProperty("isActive").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Any_employee_can_view_products()
+    {
+        var admin = await TestAuth.RegisterAndLoginAsync(_anonymous);
+        var id = await CreateAsync(admin, "OIL-1L", "Sunflower Oil 1L");
+        var dispatch = AsRole(admin, EmployeeRoles.DispatchStaff);
+
+        var list = await dispatch.GetFromJsonAsync<JsonElement>(ProductsUrl);
+        var single = await dispatch.GetAsync($"{ProductsUrl}/{id}");
+
+        Assert.Single(list.EnumerateArray());
+        Assert.Equal(HttpStatusCode.OK, single.StatusCode);
+    }
+
+    [Fact]
+    public async Task Only_an_administrator_can_create_or_update_products()
+    {
+        var admin = await TestAuth.RegisterAndLoginAsync(_anonymous);
+        var id = await CreateAsync(admin, "RICE-5KG", "Rice 5kg");
+        var sales = AsRole(admin, EmployeeRoles.SalesStaff);
+
+        var create = await sales.PostAsJsonAsync(ProductsUrl, Request("SUGAR-1KG", "Sugar 1kg"));
+        var update = await sales.PutAsJsonAsync($"{ProductsUrl}/{id}", Request("RICE-5KG", "Changed"));
+
+        Assert.Equal(HttpStatusCode.Forbidden, create.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, update.StatusCode);
+    }
+
+    [Fact]
+    public async Task Administrator_updates_a_product()
+    {
+        var admin = await TestAuth.RegisterAndLoginAsync(_anonymous);
+        var id = await CreateAsync(admin, "TEA-250G", "Tea 250g");
+
+        var response = await AsAdmin(admin).PutAsJsonAsync($"{ProductsUrl}/{id}", new
+        {
+            sku = "TEA-500G",
+            name = "Tea 500g",
+            description = "Assam leaf",
+            unit = ProductUnits.Box
+        });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var product = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("TEA-500G", product.GetProperty("sku").GetString());
+        Assert.Equal("Assam leaf", product.GetProperty("description").GetString());
+        Assert.Equal("BOX", product.GetProperty("unit").GetString());
+        Assert.NotEqual(JsonValueKind.Null, product.GetProperty("updatedAtUtc").ValueKind);
+    }
+
+    [Fact]
+    public async Task Sku_is_unique_per_distributor_ignoring_case()
+    {
+        var a = await TestAuth.RegisterAndLoginAsync(_anonymous);
+        var b = await TestAuth.RegisterAndLoginAsync(_anonymous);
+        await CreateAsync(a, "SALT-1KG", "Salt 1kg");
+
+        var sameDistributor = await AsAdmin(a).PostAsJsonAsync(ProductsUrl, Request("salt-1kg", "Other salt"));
+        var otherDistributor = await AsAdmin(b).PostAsJsonAsync(ProductsUrl, Request("SALT-1KG", "Salt 1kg"));
+
+        Assert.Equal(HttpStatusCode.Conflict, sameDistributor.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, otherDistributor.StatusCode);
+    }
+
+    [Fact]
+    public async Task Updating_to_a_sku_already_in_use_returns_409()
+    {
+        var admin = await TestAuth.RegisterAndLoginAsync(_anonymous);
+        await CreateAsync(admin, "DAL-1KG", "Dal 1kg");
+        var id = await CreateAsync(admin, "DAL-2KG", "Dal 2kg");
+
+        var response = await AsAdmin(admin).PutAsJsonAsync($"{ProductsUrl}/{id}", Request("DAL-1KG", "Dal 2kg"));
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("", "Valid name", "PCS")]
+    [InlineData("BAD SKU", "Valid name", "PCS")]
+    [InlineData("SKU-1", "", "PCS")]
+    [InlineData("SKU-1", "Valid name", "DOZEN")]
+    public async Task Invalid_product_returns_400(string sku, string name, string unit)
+    {
+        var admin = await TestAuth.RegisterAndLoginAsync(_anonymous);
+
+        var response = await AsAdmin(admin).PostAsJsonAsync(ProductsUrl, new { sku, name, unit });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Another_distributors_product_is_not_visible_or_editable()
+    {
+        var a = await TestAuth.RegisterAndLoginAsync(_anonymous);
+        var b = await TestAuth.RegisterAndLoginAsync(_anonymous);
+        var productOfB = await CreateAsync(b, "COFFEE-200G", "Coffee 200g");
+
+        var list = await AsAdmin(a).GetFromJsonAsync<JsonElement>(ProductsUrl);
+        var get = await AsAdmin(a).GetAsync($"{ProductsUrl}/{productOfB}");
+        var update = await AsAdmin(a).PutAsJsonAsync($"{ProductsUrl}/{productOfB}", Request("HACKED", "Hacked"));
+
+        Assert.Empty(list.EnumerateArray());
+        Assert.Equal(HttpStatusCode.NotFound, get.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, update.StatusCode);
+
+        var unchanged = await AsAdmin(b).GetFromJsonAsync<JsonElement>($"{ProductsUrl}/{productOfB}");
+        Assert.Equal("COFFEE-200G", unchanged.GetProperty("sku").GetString());
+    }
+
+    [Fact]
+    public async Task Products_require_login()
+    {
+        var response = await _anonymous.GetAsync(ProductsUrl);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    private static object Request(string sku, string name) => new { sku, name, unit = ProductUnits.Piece };
+
+    private async Task<Guid> CreateAsync(RegisteredDistributor admin, string sku, string name)
+    {
+        var response = await AsAdmin(admin).PostAsJsonAsync(ProductsUrl, Request(sku, name));
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+
+        return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+    }
+
+    private HttpClient AsAdmin(RegisteredDistributor admin) =>
+        TestAuth.CreateClientWithToken(_factory, admin.AccessToken);
+
+    private HttpClient AsRole(RegisteredDistributor distributor, string role) =>
+        TestAuth.CreateClientWithToken(_factory, TestAuth.IssueToken(_factory, distributor.TenantId, role));
+}
