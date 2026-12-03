@@ -43,4 +43,14 @@ public class ProductsController : ControllerBase
         [FromBody] ProductRequest request,
         CancellationToken cancellationToken) =>
         this.ToActionResult(await _productService.UpdateAsync(id, request, cancellationToken));
+
+    [HttpPost("{id:guid}/activate")]
+    [Authorize(Roles = EmployeeRoles.Administrator)]
+    public async Task<IActionResult> Activate(Guid id, CancellationToken cancellationToken) =>
+        this.ToActionResult(await _productService.SetActiveAsync(id, isActive: true, cancellationToken));
+
+    [HttpPost("{id:guid}/deactivate")]
+    [Authorize(Roles = EmployeeRoles.Administrator)]
+    public async Task<IActionResult> Deactivate(Guid id, CancellationToken cancellationToken) =>
+        this.ToActionResult(await _productService.SetActiveAsync(id, isActive: false, cancellationToken));
 }

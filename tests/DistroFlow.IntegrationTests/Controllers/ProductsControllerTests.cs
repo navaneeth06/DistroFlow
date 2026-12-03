@@ -181,6 +181,49 @@ public class ProductsControllerTests : IClassFixture<ApiIntegrationTestFactory>
     }
 
     [Fact]
+    public async Task Administrator_deactivates_and_reactivates_a_product()
+    {
+        var admin = await TestAuth.RegisterAndLoginAsync(_anonymous);
+        var id = await CreateAsync(admin, "GHEE-1L", "Ghee 1L");
+
+        var deactivated = await AsAdmin(admin).PostAsync($"{ProductsUrl}/{id}/deactivate", null);
+        var again = await AsAdmin(admin).PostAsync($"{ProductsUrl}/{id}/deactivate", null);
+
+        Assert.Equal(HttpStatusCode.OK, deactivated.StatusCode);
+        Assert.False((await deactivated.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("isActive").GetBoolean());
+        Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+
+        var activated = await AsAdmin(admin).PostAsync($"{ProductsUrl}/{id}/activate", null);
+
+        Assert.True((await activated.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("isActive").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Only_an_administrator_can_change_product_status()
+    {
+        var admin = await TestAuth.RegisterAndLoginAsync(_anonymous);
+        var id = await CreateAsync(admin, "JAM-500G", "Jam 500g");
+
+        var response = await AsRole(admin, EmployeeRoles.SalesStaff).PostAsync($"{ProductsUrl}/{id}/deactivate", null);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Cannot_change_status_of_another_distributors_product()
+    {
+        var a = await TestAuth.RegisterAndLoginAsync(_anonymous);
+        var b = await TestAuth.RegisterAndLoginAsync(_anonymous);
+        var productOfB = await CreateAsync(b, "MILK-1L", "Milk 1L");
+
+        var response = await AsAdmin(a).PostAsync($"{ProductsUrl}/{productOfB}/deactivate", null);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        var unchanged = await AsAdmin(b).GetFromJsonAsync<JsonElement>($"{ProductsUrl}/{productOfB}");
+        Assert.True(unchanged.GetProperty("isActive").GetBoolean());
+    }
+
+    [Fact]
     public async Task Products_require_login()
     {
         var response = await _anonymous.GetAsync(ProductsUrl);

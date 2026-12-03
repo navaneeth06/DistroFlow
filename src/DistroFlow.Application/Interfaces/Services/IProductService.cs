@@ -12,6 +12,12 @@ public interface IProductService
 
     Task<Result<ProductResponse>> CreateAsync(ProductRequest request, CancellationToken cancellationToken = default);
 
+    // Safe to repeat: activating an active product changes nothing.
+    Task<Result<ProductResponse>> SetActiveAsync(
+        Guid id,
+        bool isActive,
+        CancellationToken cancellationToken = default);
+
     Task<Result<ProductResponse>> UpdateAsync(
         Guid id,
         ProductRequest request,

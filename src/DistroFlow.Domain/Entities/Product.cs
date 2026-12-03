@@ -15,9 +15,28 @@ public class Product
 
     public string Unit { get; set; } = string.Empty;
 
-    public bool IsActive { get; set; } = true;
+    // Inactive products stay in history but can't be ordered.
+    public bool IsActive { get; private set; } = true;
 
     public DateTime CreatedAtUtc { get; set; }
 
     public DateTime? UpdatedAtUtc { get; set; }
+
+    public void Activate(DateTime utcNow)
+    {
+        if (IsActive)
+            return;
+
+        IsActive = true;
+        UpdatedAtUtc = utcNow;
+    }
+
+    public void Deactivate(DateTime utcNow)
+    {
+        if (!IsActive)
+            return;
+
+        IsActive = false;
+        UpdatedAtUtc = utcNow;
+    }
 }

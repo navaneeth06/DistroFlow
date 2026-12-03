@@ -73,6 +73,24 @@ public class ProductService : IProductService
         return await SaveAsync(product, cancellationToken);
     }
 
+    public async Task<Result<ProductResponse>> SetActiveAsync(
+        Guid id,
+        bool isActive,
+        CancellationToken cancellationToken = default)
+    {
+        var product = await _productRepository.GetByIdAsync(id, cancellationToken);
+        if (product is null)
+            return ProductErrors.NotFound;
+
+        if (isActive)
+            product.Activate(DateTime.UtcNow);
+        else
+            product.Deactivate(DateTime.UtcNow);
+
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        return MapToResponse(product);
+    }
+
     private static void Apply(ProductRequest request, Product product)
     {
         product.Sku = request.Sku.Trim().ToUpperInvariant();
