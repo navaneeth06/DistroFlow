@@ -2,8 +2,13 @@ using DistroFlow.Api.Extensions;
 using DistroFlow.Application;
 using DistroFlow.Infrastructure;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddSerilog((services, logger) => logger
+    .ReadFrom.Configuration(builder.Configuration)
+    .ReadFrom.Services(services));
 
 builder.Services.AddOpenApi();
 builder.Services.AddApiControllers();
@@ -17,6 +22,7 @@ var app = builder.Build();
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseSerilogRequestLogging();
 
 // Probed by Docker/monitoring, which have no token.
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();
