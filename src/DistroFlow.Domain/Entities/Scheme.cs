@@ -1,4 +1,5 @@
 using DistroFlow.Domain.Constants;
+using DistroFlow.Domain.Pricing;
 
 namespace DistroFlow.Domain.Entities;
 
@@ -73,5 +74,26 @@ public class Scheme
 
         ValidFromUtc = validFromUtc;
         ValidToUtc = validToUtc;
+    }
+
+    public bool IsValidAt(DateTime utcNow) => utcNow >= ValidFromUtc && utcNow < ValidToUtc;
+
+    public SchemeBenefit CalculateBenefit(int quantity, decimal unitPrice)
+    {
+        if (Type == SchemeTypes.BuyXGetYFree)
+        {
+            // Integer division: buy 10 get 1 on 25 units gives 2 free.
+            var freeQuantity = quantity / BuyQuantity!.Value * FreeQuantity!.Value;
+            return new SchemeBenefit(Id, freeQuantity, 0m);
+        }
+
+        if (quantity < MinQuantity!.Value)
+            return new SchemeBenefit(Id, 0, 0m);
+
+        // Money is rounded to paise, half away from zero (0.005 -> 0.01), as on a printed bill.
+        var discount = Math.Round(
+            quantity * unitPrice * DiscountPercent!.Value / 100m, 2, MidpointRounding.AwayFromZero);
+
+        return new SchemeBenefit(Id, 0, discount);
     }
 }
