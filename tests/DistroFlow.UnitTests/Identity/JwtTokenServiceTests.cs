@@ -48,6 +48,22 @@ public class JwtTokenServiceTests
     }
 
     [Fact]
+    public void Retailer_token_is_scoped_to_one_retailer_and_has_no_employee_claims()
+    {
+        var tenantId = Guid.CreateVersion7();
+        var retailerId = Guid.CreateVersion7();
+
+        var accessToken = CreateService().CreateRetailerToken(tenantId, retailerId);
+        var token = new JsonWebToken(accessToken.Token);
+
+        Assert.Equal(tenantId.ToString(), token.GetClaim(AppClaimTypes.TenantId).Value);
+        Assert.Equal(retailerId.ToString(), token.GetClaim(AppClaimTypes.RetailerId).Value);
+        Assert.Equal([AppRoles.Retailer], token.Claims.Where(c => c.Type == AppClaimTypes.Role).Select(c => c.Value));
+        Assert.False(token.TryGetClaim(AppClaimTypes.EmployeeId, out _));
+        Assert.Equal(Now.UtcDateTime.AddMinutes(30), accessToken.ExpiresAtUtc);
+    }
+
+    [Fact]
     public void Token_expires_after_configured_minutes()
     {
         var accessToken = CreateService().CreateAccessToken(Subject);

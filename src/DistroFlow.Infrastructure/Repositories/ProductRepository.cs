@@ -32,4 +32,9 @@ public class ProductRepository : IProductRepository
 
     public Task<Product?> GetByIdReadOnlyAsync(Guid id, CancellationToken cancellationToken = default) =>
         _dbContext.Products.AsNoTracking().SingleOrDefaultAsync(p => p.Id == id, cancellationToken);
+
+    public Task<List<Product>> GetByIdsReadOnlyAsync(
+        IReadOnlyCollection<Guid> ids,
+        CancellationToken cancellationToken = default) =>
+        _dbContext.Products.AsNoTracking().Where(p => ids.Contains(p.Id)).ToListAsync(cancellationToken);
 }

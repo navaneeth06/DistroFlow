@@ -19,4 +19,10 @@ public interface ITenantRepository
     Task LockForUpdateAsync(
         Guid tenantId,
         CancellationToken cancellationToken = default);
+
+    // Atomically increments and returns the tenant's order counter. The row stays locked
+    // until the transaction ends, and a rollback gives the number back, so there are no gaps.
+    Task<int> NextOrderNumberAsync(
+        Guid tenantId,
+        CancellationToken cancellationToken = default);
 }

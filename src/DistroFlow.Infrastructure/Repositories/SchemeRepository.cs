@@ -32,4 +32,13 @@ public class SchemeRepository : ISchemeRepository
 
     public Task<Scheme?> GetByIdReadOnlyAsync(Guid id, CancellationToken cancellationToken = default) =>
         _dbContext.Schemes.AsNoTracking().SingleOrDefaultAsync(s => s.Id == id, cancellationToken);
+
+    public Task<List<Scheme>> ListValidForProductsAsync(
+        IReadOnlyCollection<Guid> productIds,
+        DateTime utcNow,
+        CancellationToken cancellationToken = default) =>
+        _dbContext.Schemes
+            .AsNoTracking()
+            .Where(s => productIds.Contains(s.ProductId) && s.ValidFromUtc <= utcNow && s.ValidToUtc > utcNow)
+            .ToListAsync(cancellationToken);
 }

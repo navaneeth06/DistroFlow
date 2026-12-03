@@ -10,4 +10,7 @@ public static class AppClaimTypes
     public const string TenantId = "tenant_id";
 
     public const string Role = "role";
+
+    // Only in a retailer's link-session token.
+    public const string RetailerId = "retailer_id";
 }

@@ -26,9 +26,6 @@ public class JwtTokenService : ITokenService
 
     public AccessToken CreateAccessToken(TokenSubject subject)
     {
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
-        var expiresAt = now.AddMinutes(_options.AccessTokenMinutes);
-
         var claims = new List<Claim>
         {
             new(AppClaimTypes.UserId, subject.UserId.ToString()),
@@ -37,6 +34,25 @@ public class JwtTokenService : ITokenService
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
         };
         claims.AddRange(subject.Roles.Select(role => new Claim(AppClaimTypes.Role, role)));
+
+        return Create(claims);
+    }
+
+    // Same signing and lifetime as an employee token, but scoped to one retailer.
+    public AccessToken CreateRetailerToken(Guid tenantId, Guid retailerId) =>
+        Create(
+        [
+            new(AppClaimTypes.UserId, retailerId.ToString()),
+            new(AppClaimTypes.RetailerId, retailerId.ToString()),
+            new(AppClaimTypes.TenantId, tenantId.ToString()),
+            new(AppClaimTypes.Role, AppRoles.Retailer),
+            new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
+        ]);
+
+    private AccessToken Create(List<Claim> claims)
+    {
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var expiresAt = now.AddMinutes(_options.AccessTokenMinutes);
 
         var descriptor = new SecurityTokenDescriptor
         {

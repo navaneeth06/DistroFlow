@@ -54,4 +54,23 @@ public class TenantRepository : ITenantRepository
             $"""SELECT 1 FROM "Tenants" WHERE "Id" = {tenantId} FOR UPDATE""",
             cancellationToken);
     }
+
+    public async Task<int> NextOrderNumberAsync(
+        Guid tenantId,
+        CancellationToken cancellationToken = default)
+    {
+        if (_dbContext.Database.CurrentTransaction is null)
+            throw new InvalidOperationException("NextOrderNumberAsync must be called inside a transaction.");
+
+        var numbers = await _dbContext.Database
+            .SqlQuery<int>(
+                $"""
+                UPDATE "Tenants" SET "LastOrderNumber" = "LastOrderNumber" + 1
+                WHERE "Id" = {tenantId}
+                RETURNING "LastOrderNumber"
+                """)
+            .ToListAsync(cancellationToken);
+
+        return numbers.Single();
+    }
 }

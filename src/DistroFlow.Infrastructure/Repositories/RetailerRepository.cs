@@ -32,4 +32,26 @@ public class RetailerRepository : IRetailerRepository
 
     public Task<Retailer?> GetByIdReadOnlyAsync(Guid id, CancellationToken cancellationToken = default) =>
         _dbContext.Retailers.AsNoTracking().SingleOrDefaultAsync(r => r.Id == id, cancellationToken);
+
+    public Task<Retailer?> FindByOrderLinkHashAsync(string tokenHash, CancellationToken cancellationToken = default) =>
+        // Cross-tenant by design, like login: opening a link is how the tenant becomes known.
+        _dbContext.Retailers
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .SingleOrDefaultAsync(r => r.OrderLinkTokenHash == tokenHash, cancellationToken);
+
+    public async Task LockForUpdateAsync(
+        Guid tenantId,
+        Guid retailerId,
+        CancellationToken cancellationToken = default)
+    {
+        // Without a transaction the lock would be released as soon as the statement ends.
+        if (_dbContext.Database.CurrentTransaction is null)
+            throw new InvalidOperationException("LockForUpdateAsync must be called inside a transaction.");
+
+        // Raw SQL skips the query filter, so the tenant check is written out here.
+        await _dbContext.Database.ExecuteSqlAsync(
+            $"""SELECT 1 FROM "Retailers" WHERE "Id" = {retailerId} AND "TenantId" = {tenantId} FOR UPDATE""",
+            cancellationToken);
+    }
 }

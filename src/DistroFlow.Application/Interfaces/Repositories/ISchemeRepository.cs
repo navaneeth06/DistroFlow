@@ -13,4 +13,9 @@ public interface ISchemeRepository
     Task<Scheme?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
     Task<Scheme?> GetByIdReadOnlyAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task<List<Scheme>> ListValidForProductsAsync(
+        IReadOnlyCollection<Guid> productIds,
+        DateTime utcNow,
+        CancellationToken cancellationToken = default);
 }

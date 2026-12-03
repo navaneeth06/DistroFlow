@@ -13,4 +13,8 @@ public interface IProductRepository
     Task<Product?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
     Task<Product?> GetByIdReadOnlyAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task<List<Product>> GetByIdsReadOnlyAsync(
+        IReadOnlyCollection<Guid> ids,
+        CancellationToken cancellationToken = default);
 }

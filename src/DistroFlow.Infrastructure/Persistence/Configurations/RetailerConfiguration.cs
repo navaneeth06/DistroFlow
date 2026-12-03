@@ -16,6 +16,7 @@ public class RetailerConfiguration : IEntityTypeConfiguration<Retailer>
         builder.Property(r => r.Email).HasMaxLength(256);
         builder.Property(r => r.Address).HasMaxLength(500);
         builder.Property(r => r.CreditLimit).HasPrecision(18, 2);
+        builder.Property(r => r.OrderLinkTokenHash).HasMaxLength(64);
 
         builder.HasOne<Tenant>()
             .WithMany()
@@ -29,6 +30,9 @@ public class RetailerConfiguration : IEntityTypeConfiguration<Retailer>
 
         builder.HasIndex(r => new { r.TenantId, r.Code }).IsUnique();
         builder.HasIndex(r => new { r.TenantId, r.Name });
+
+        // Opening a link finds the retailer by this hash, across all distributors.
+        builder.HasIndex(r => r.OrderLinkTokenHash).IsUnique();
 
         builder.ToTable(table =>
         {

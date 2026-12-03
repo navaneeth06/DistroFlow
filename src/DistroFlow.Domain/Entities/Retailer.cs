@@ -28,6 +28,11 @@ public class Retailer
 
     public int PaymentTermsDays { get; private set; }
 
+    // SHA-256 of the ordering link's token; the token itself is never stored.
+    public string? OrderLinkTokenHash { get; private set; }
+
+    public DateTime? OrderLinkCreatedAtUtc { get; private set; }
+
     public DateTime CreatedAtUtc { get; set; }
 
     public DateTime? UpdatedAtUtc { get; set; }
@@ -41,6 +46,27 @@ public class Retailer
             throw new ArgumentOutOfRangeException(nameof(creditLimit), "Credit limit can have at most 2 decimal places.");
 
         CreditLimit = creditLimit;
+        UpdatedAtUtc = utcNow;
+    }
+
+    // One link per retailer: a new link replaces the old one, which stops working.
+    public void SetOrderLink(string tokenHash, DateTime utcNow)
+    {
+        if (string.IsNullOrWhiteSpace(tokenHash))
+            throw new ArgumentException("Token hash is required.", nameof(tokenHash));
+
+        OrderLinkTokenHash = tokenHash;
+        OrderLinkCreatedAtUtc = utcNow;
+        UpdatedAtUtc = utcNow;
+    }
+
+    public void RevokeOrderLink(DateTime utcNow)
+    {
+        if (OrderLinkTokenHash is null)
+            return;
+
+        OrderLinkTokenHash = null;
+        OrderLinkCreatedAtUtc = null;
         UpdatedAtUtc = utcNow;
     }
 

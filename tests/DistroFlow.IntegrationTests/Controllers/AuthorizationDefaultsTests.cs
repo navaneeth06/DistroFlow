@@ -1,4 +1,6 @@
 using System.Net;
+using DistroFlow.Application.Common;
+using DistroFlow.Domain.Constants;
 using DistroFlow.IntegrationTests.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authorization.Infrastructure;
@@ -30,6 +32,48 @@ public class AuthorizationDefaultsTests : IClassFixture<ApiIntegrationTestFactor
     }
 
     [Fact]
+    public async Task Every_non_public_endpoint_requires_an_employee_role_or_is_a_retailer_shop_endpoint()
+    {
+        var policyProvider = _factory.Services.GetRequiredService<IAuthorizationPolicyProvider>();
+        var endpoints = _factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>();
+
+        foreach (var endpoint in endpoints.Where(e => e.Metadata.GetMetadata<IAllowAnonymous>() is null))
+        {
+            var policy = await AuthorizationPolicy.CombineAsync(
+                             policyProvider, endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>())
+                         ?? await policyProvider.GetFallbackPolicyAsync();
+
+            // All role requirements must pass, so each one must allow only the expected roles.
+            string[] allowed = endpoint.RoutePattern.RawText!.StartsWith("api/v1/shop/")
+                ? [AppRoles.Retailer]
+                : [.. EmployeeRoles.All];
+            var roleChecks = policy!.Requirements.OfType<RolesAuthorizationRequirement>().ToList();
+            Assert.True(
+                roleChecks.Count > 0 && roleChecks.All(r => r.AllowedRoles.All(allowed.Contains)),
+                $"{endpoint.RoutePattern.RawText} does not require the right role.");
+        }
+    }
+
+    [Theory]
+    [InlineData("/api/v1/me")]
+    [InlineData("/api/v1/tenant")]
+    [InlineData("/api/v1/employees")]
+    [InlineData("/api/v1/products")]
+    [InlineData("/api/v1/price-lists")]
+    [InlineData("/api/v1/retailers")]
+    [InlineData("/api/v1/schemes")]
+    [InlineData("/api/v1/orders")]
+    public async Task A_valid_token_without_an_employee_role_is_forbidden(string url)
+    {
+        // E.g. a retailer's token: signed by us and for a real tenant, but not an employee.
+        var token = TestAuth.IssueToken(_factory, Guid.NewGuid(), "Retailer");
+
+        var response = await TestAuth.CreateClientWithToken(_factory, token).GetAsync(url);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
     public void Only_the_expected_endpoints_are_public()
     {
         // A new public endpoint must be added here on purpose, so it shows up in review.
@@ -40,7 +84,8 @@ public class AuthorizationDefaultsTests : IClassFixture<ApiIntegrationTestFactor
             "GET openapi/{documentName}.json",
             "POST api/v1/auth/login",
             "POST api/v1/auth/register",
-            "POST api/v1/auth/set-password"
+            "POST api/v1/auth/set-password",
+            "POST api/v1/shop/session"
         ];
 
         var endpoints = _factory.Services.GetRequiredService<EndpointDataSource>().Endpoints;

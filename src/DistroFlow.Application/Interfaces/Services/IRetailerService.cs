@@ -17,6 +17,12 @@ public interface IRetailerService
         RetailerRequest request,
         CancellationToken cancellationToken = default);
 
+    // Replaces any existing link.
+    Task<Result<OrderLinkResponse>> CreateOrderLinkAsync(Guid id, CancellationToken cancellationToken = default);
+
+    // Safe to repeat.
+    Task<Result> RevokeOrderLinkAsync(Guid id, CancellationToken cancellationToken = default);
+
     Task<Result<RetailerResponse>> SetCreditLimitAsync(
         Guid id,
         CreditLimitRequest request,

@@ -23,6 +23,10 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid
 
     public DbSet<Scheme> Schemes => Set<Scheme>();
 
+    public DbSet<Order> Orders => Set<Order>();
+
+    public DbSet<OrderLine> OrderLines => Set<OrderLine>();
+
     private readonly ICurrentTenant _currentTenant;
 
     public AppDbContext(DbContextOptions<AppDbContext> options, ICurrentTenant currentTenant)
@@ -60,5 +64,11 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid
 
         builder.Entity<Scheme>()
             .HasQueryFilter(s => s.TenantId == CurrentTenantId);
+
+        builder.Entity<Order>()
+            .HasQueryFilter(o => o.TenantId == CurrentTenantId);
+
+        builder.Entity<OrderLine>()
+            .HasQueryFilter(l => l.TenantId == CurrentTenantId);
     }
 }
