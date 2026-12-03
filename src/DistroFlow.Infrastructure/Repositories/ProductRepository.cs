@@ -1,3 +1,4 @@
+using DistroFlow.Application.Common;
 using DistroFlow.Application.Interfaces.Repositories;
 using DistroFlow.Domain.Entities;
 using DistroFlow.Infrastructure.Persistence;
@@ -16,11 +17,15 @@ public class ProductRepository : IProductRepository
 
     public void Add(Product product) => _dbContext.Products.Add(product);
 
-    public async Task<IReadOnlyList<Product>> ListAsync(CancellationToken cancellationToken = default) =>
-        await _dbContext.Products
+    public Task<PagedResult<Product>> ListAsync(
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default) =>
+        _dbContext.Products
             .AsNoTracking()
             .OrderBy(p => p.Name)
-            .ToListAsync(cancellationToken);
+            .ThenBy(p => p.Id)
+            .ToPagedResultAsync(page, pageSize, cancellationToken);
 
     public Task<Product?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
         _dbContext.Products.SingleOrDefaultAsync(p => p.Id == id, cancellationToken);

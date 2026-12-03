@@ -1,4 +1,5 @@
 using DistroFlow.Application.Common;
+using DistroFlow.Application.DTOs.Common;
 using DistroFlow.Application.DTOs.Products;
 using DistroFlow.Application.Errors;
 using DistroFlow.Application.Interfaces.Identity;
@@ -25,10 +26,12 @@ public class ProductService : IProductService
         _currentTenant = currentTenant;
     }
 
-    public async Task<IReadOnlyList<ProductResponse>> ListAsync(CancellationToken cancellationToken = default)
+    public async Task<PagedResult<ProductResponse>> ListAsync(
+        PageRequest request,
+        CancellationToken cancellationToken = default)
     {
-        var products = await _productRepository.ListAsync(cancellationToken);
-        return products.Select(MapToResponse).ToList();
+        var products = await _productRepository.ListAsync(request.Page, request.PageSize, cancellationToken);
+        return products.Map(MapToResponse);
     }
 
     public async Task<Result<ProductResponse>> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)

@@ -51,7 +51,7 @@ public class ProductsControllerTests : IClassFixture<ApiIntegrationTestFactory>
         var list = await dispatch.GetFromJsonAsync<JsonElement>(ProductsUrl);
         var single = await dispatch.GetAsync($"{ProductsUrl}/{id}");
 
-        Assert.Single(list.EnumerateArray());
+        Assert.Single(list.GetProperty("items").EnumerateArray());
         Assert.Equal(HttpStatusCode.OK, single.StatusCode);
     }
 
@@ -142,12 +142,42 @@ public class ProductsControllerTests : IClassFixture<ApiIntegrationTestFactory>
         var get = await AsAdmin(a).GetAsync($"{ProductsUrl}/{productOfB}");
         var update = await AsAdmin(a).PutAsJsonAsync($"{ProductsUrl}/{productOfB}", Request("HACKED", "Hacked"));
 
-        Assert.Empty(list.EnumerateArray());
+        Assert.Empty(list.GetProperty("items").EnumerateArray());
         Assert.Equal(HttpStatusCode.NotFound, get.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, update.StatusCode);
 
         var unchanged = await AsAdmin(b).GetFromJsonAsync<JsonElement>($"{ProductsUrl}/{productOfB}");
         Assert.Equal("COFFEE-200G", unchanged.GetProperty("sku").GetString());
+    }
+
+    [Fact]
+    public async Task List_is_paged_and_ordered_by_name()
+    {
+        var admin = await TestAuth.RegisterAndLoginAsync(_anonymous);
+        await CreateAsync(admin, "C-1", "Cumin 100g");
+        await CreateAsync(admin, "A-1", "Atta 5kg");
+        await CreateAsync(admin, "B-1", "Basmati 1kg");
+
+        var page2 = await AsAdmin(admin).GetFromJsonAsync<JsonElement>($"{ProductsUrl}?page=2&pageSize=2");
+
+        Assert.Equal(2, page2.GetProperty("page").GetInt32());
+        Assert.Equal(2, page2.GetProperty("pageSize").GetInt32());
+        Assert.Equal(3, page2.GetProperty("totalCount").GetInt32());
+        var item = Assert.Single(page2.GetProperty("items").EnumerateArray());
+        Assert.Equal("Cumin 100g", item.GetProperty("name").GetString());
+    }
+
+    [Theory]
+    [InlineData("page=0")]
+    [InlineData("pageSize=0")]
+    [InlineData("pageSize=101")]
+    public async Task Invalid_paging_returns_400(string query)
+    {
+        var admin = await TestAuth.RegisterAndLoginAsync(_anonymous);
+
+        var response = await AsAdmin(admin).GetAsync($"{ProductsUrl}?{query}");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
     [Fact]

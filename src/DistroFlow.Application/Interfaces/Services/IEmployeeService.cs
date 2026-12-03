@@ -1,11 +1,12 @@
 using DistroFlow.Application.Common;
+using DistroFlow.Application.DTOs.Common;
 using DistroFlow.Application.DTOs.Employees;
 
 namespace DistroFlow.Application.Interfaces.Services;
 
 public interface IEmployeeService
 {
-    Task<IReadOnlyList<EmployeeResponse>> ListAsync(CancellationToken cancellationToken = default);
+    Task<PagedResult<EmployeeResponse>> ListAsync(PageRequest request, CancellationToken cancellationToken = default);
 
     Task<Result<EmployeeResponse>> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
 

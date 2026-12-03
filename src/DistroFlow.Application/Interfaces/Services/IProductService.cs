@@ -1,11 +1,12 @@
 using DistroFlow.Application.Common;
+using DistroFlow.Application.DTOs.Common;
 using DistroFlow.Application.DTOs.Products;
 
 namespace DistroFlow.Application.Interfaces.Services;
 
 public interface IProductService
 {
-    Task<IReadOnlyList<ProductResponse>> ListAsync(CancellationToken cancellationToken = default);
+    Task<PagedResult<ProductResponse>> ListAsync(PageRequest request, CancellationToken cancellationToken = default);
 
     Task<Result<ProductResponse>> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
