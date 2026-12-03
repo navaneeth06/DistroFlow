@@ -1,0 +1,41 @@
+using DistroFlow.Application.Common;
+using DistroFlow.Application.Interfaces.Repositories;
+using DistroFlow.Domain.Entities;
+using DistroFlow.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace DistroFlow.Infrastructure.Repositories;
+
+public class PriceListRepository : IPriceListRepository
+{
+    private readonly AppDbContext _dbContext;
+
+    public PriceListRepository(AppDbContext dbContext)
+    {
+        _dbContext = dbContext;
+    }
+
+    public void Add(PriceList priceList) => _dbContext.PriceLists.Add(priceList);
+
+    public Task<PagedResult<PriceList>> ListAsync(
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default) =>
+        _dbContext.PriceLists
+            .AsNoTracking()
+            .OrderBy(p => p.Name)
+            .ThenBy(p => p.Id)
+            .ToPagedResultAsync(page, pageSize, cancellationToken);
+
+    public Task<PriceList?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
+        _dbContext.PriceLists
+            .Include(p => p.Items)
+            .SingleOrDefaultAsync(p => p.Id == id, cancellationToken);
+
+    public Task<PriceList?> GetDetailsAsync(Guid id, CancellationToken cancellationToken = default) =>
+        _dbContext.PriceLists
+            .AsNoTracking()
+            .Include(p => p.Items)
+            .ThenInclude(i => i.Product)
+            .SingleOrDefaultAsync(p => p.Id == id, cancellationToken);
+}
