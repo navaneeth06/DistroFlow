@@ -21,6 +21,8 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid
 
     public DbSet<Retailer> Retailers => Set<Retailer>();
 
+    public DbSet<Scheme> Schemes => Set<Scheme>();
+
     private readonly ICurrentTenant _currentTenant;
 
     public AppDbContext(DbContextOptions<AppDbContext> options, ICurrentTenant currentTenant)
@@ -55,5 +57,8 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid
 
         builder.Entity<Retailer>()
             .HasQueryFilter(r => r.TenantId == CurrentTenantId);
+
+        builder.Entity<Scheme>()
+            .HasQueryFilter(s => s.TenantId == CurrentTenantId);
     }
 }
