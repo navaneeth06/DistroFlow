@@ -60,22 +60,23 @@ public class OrderService : IOrderService
     }
 
     public async Task<Result<OrderDetailsResponse>> PlaceAsync(
-        PlaceOrderRequest request,
+        Guid retailerId,
+        IReadOnlyList<PlaceOrderLineRequest> lines,
         CancellationToken cancellationToken = default)
     {
         var tenantId = _currentTenant.RequireTenantId();
 
         // Orders for the same retailer queue up here, so two at once can't both pass the credit check.
         await using var transaction = await _unitOfWork.BeginTransactionAsync(cancellationToken);
-        await _retailerRepository.LockForUpdateAsync(tenantId, request.RetailerId!.Value, cancellationToken);
+        await _retailerRepository.LockForUpdateAsync(tenantId, retailerId, cancellationToken);
 
         // All lookups are tenant-filtered, so another distributor's retailer or product is "not found".
-        var retailer = await _retailerRepository.GetByIdReadOnlyAsync(request.RetailerId.Value, cancellationToken);
+        var retailer = await _retailerRepository.GetByIdReadOnlyAsync(retailerId, cancellationToken);
         if (retailer is null)
             return OrderErrors.RetailerNotFound;
 
         var now = DateTime.UtcNow;
-        var productIds = request.Lines.Select(l => l.ProductId!.Value).ToList();
+        var productIds = lines.Select(l => l.ProductId!.Value).ToList();
 
         var products = (await _productRepository.GetByIdsReadOnlyAsync(productIds, cancellationToken))
             .ToDictionary(p => p.Id);
@@ -89,9 +90,9 @@ public class OrderService : IOrderService
             PlacedAtUtc = now
         };
 
-        for (var i = 0; i < request.Lines.Count; i++)
+        for (var i = 0; i < lines.Count; i++)
         {
-            var line = request.Lines[i];
+            var line = lines[i];
 
             if (!products.TryGetValue(line.ProductId!.Value, out var product) || !product.IsActive)
                 return OrderErrors.ProductUnavailable(i);

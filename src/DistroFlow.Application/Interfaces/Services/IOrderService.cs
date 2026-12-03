@@ -10,5 +10,9 @@ public interface IOrderService
 
     Task<Result<OrderDetailsResponse>> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
-    Task<Result<OrderDetailsResponse>> PlaceAsync(PlaceOrderRequest request, CancellationToken cancellationToken = default);
+    // Used by employees and by retailers through their link, so both get the same pricing and credit check.
+    Task<Result<OrderDetailsResponse>> PlaceAsync(
+        Guid retailerId,
+        IReadOnlyList<PlaceOrderLineRequest> lines,
+        CancellationToken cancellationToken = default);
 }

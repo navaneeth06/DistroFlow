@@ -1,4 +1,5 @@
 using DistroFlow.Application.Common;
+using DistroFlow.Application.DTOs.Orders;
 using DistroFlow.Application.DTOs.Shop;
 using DistroFlow.Application.Errors;
 using DistroFlow.Application.Interfaces.Identity;
@@ -11,15 +12,24 @@ public class ShopService : IShopService
 {
     private readonly IRetailerRepository _retailerRepository;
     private readonly ITenantRepository _tenantRepository;
+    private readonly IPriceListRepository _priceListRepository;
+    private readonly ISchemeRepository _schemeRepository;
+    private readonly IOrderService _orderService;
     private readonly ITokenService _tokenService;
 
     public ShopService(
         IRetailerRepository retailerRepository,
         ITenantRepository tenantRepository,
+        IPriceListRepository priceListRepository,
+        ISchemeRepository schemeRepository,
+        IOrderService orderService,
         ITokenService tokenService)
     {
         _retailerRepository = retailerRepository;
         _tenantRepository = tenantRepository;
+        _priceListRepository = priceListRepository;
+        _schemeRepository = schemeRepository;
+        _orderService = orderService;
         _tokenService = tokenService;
     }
 
@@ -48,4 +58,52 @@ public class ShopService : IShopService
             DistributorName = tenant.Name
         };
     }
+
+    public async Task<Result<IReadOnlyList<ShopProductResponse>>> ListProductsAsync(
+        Guid retailerId,
+        CancellationToken cancellationToken = default)
+    {
+        var retailer = await _retailerRepository.GetByIdReadOnlyAsync(retailerId, cancellationToken);
+        if (retailer is null)
+            return ShopErrors.RetailerNotFound;
+
+        var priceList = await _priceListRepository.GetDetailsAsync(retailer.PriceListId, cancellationToken);
+        var items = priceList!.Items.Where(i => i.Product.IsActive).ToList();
+
+        var schemes = await _schemeRepository.ListValidForProductsAsync(
+            items.Select(i => i.ProductId).ToList(), DateTime.UtcNow, cancellationToken);
+        var offersByProduct = schemes.ToLookup(s => s.ProductId);
+
+        return items
+            .OrderBy(i => i.Product.Name)
+            .Select(i => new ShopProductResponse
+            {
+                ProductId = i.ProductId,
+                Sku = i.Product.Sku,
+                Name = i.Product.Name,
+                Description = i.Product.Description,
+                Unit = i.Product.Unit,
+                Price = i.Price,
+                Offers = offersByProduct[i.ProductId]
+                    .Select(s => new ShopOfferResponse
+                    {
+                        Name = s.Name,
+                        Type = s.Type,
+                        BuyQuantity = s.BuyQuantity,
+                        FreeQuantity = s.FreeQuantity,
+                        MinQuantity = s.MinQuantity,
+                        DiscountPercent = s.DiscountPercent,
+                        ValidToUtc = s.ValidToUtc
+                    })
+                    .ToList()
+            })
+            .ToList();
+    }
+
+    // Same path as an employee order: same prices, schemes, credit check and numbering.
+    public Task<Result<OrderDetailsResponse>> PlaceOrderAsync(
+        Guid retailerId,
+        OrderLinesRequest request,
+        CancellationToken cancellationToken = default) =>
+        _orderService.PlaceAsync(retailerId, request.Lines, cancellationToken);
 }

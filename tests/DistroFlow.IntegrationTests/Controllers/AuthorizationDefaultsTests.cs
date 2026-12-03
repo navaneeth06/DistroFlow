@@ -1,4 +1,5 @@
 using System.Net;
+using DistroFlow.Application.Common;
 using DistroFlow.Domain.Constants;
 using DistroFlow.IntegrationTests.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
@@ -31,7 +32,7 @@ public class AuthorizationDefaultsTests : IClassFixture<ApiIntegrationTestFactor
     }
 
     [Fact]
-    public async Task Every_non_public_endpoint_requires_an_employee_role()
+    public async Task Every_non_public_endpoint_requires_an_employee_role_or_is_a_retailer_shop_endpoint()
     {
         var policyProvider = _factory.Services.GetRequiredService<IAuthorizationPolicyProvider>();
         var endpoints = _factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>();
@@ -42,11 +43,14 @@ public class AuthorizationDefaultsTests : IClassFixture<ApiIntegrationTestFactor
                              policyProvider, endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>())
                          ?? await policyProvider.GetFallbackPolicyAsync();
 
-            // All role requirements must pass, so each one must allow employees only.
+            // All role requirements must pass, so each one must allow only the expected roles.
+            string[] allowed = endpoint.RoutePattern.RawText!.StartsWith("api/v1/shop/")
+                ? [AppRoles.Retailer]
+                : [.. EmployeeRoles.All];
             var roleChecks = policy!.Requirements.OfType<RolesAuthorizationRequirement>().ToList();
             Assert.True(
-                roleChecks.Count > 0 && roleChecks.All(r => r.AllowedRoles.All(EmployeeRoles.All.Contains)),
-                $"{endpoint.RoutePattern.RawText} does not require an employee role.");
+                roleChecks.Count > 0 && roleChecks.All(r => r.AllowedRoles.All(allowed.Contains)),
+                $"{endpoint.RoutePattern.RawText} does not require the right role.");
         }
     }
 

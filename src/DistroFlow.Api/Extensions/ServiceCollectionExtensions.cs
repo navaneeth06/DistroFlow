@@ -1,5 +1,6 @@
 using System.Text;
 using System.Threading.RateLimiting;
+using DistroFlow.Api.Authorization;
 using DistroFlow.Application.Common;
 using DistroFlow.Api.RateLimiting;
 using DistroFlow.Api.Services;
@@ -115,7 +116,11 @@ public static class ServiceCollectionExtensions
 
         services.AddAuthorizationBuilder()
             .SetDefaultPolicy(employeesOnly)
-            .SetFallbackPolicy(employeesOnly);
+            .SetFallbackPolicy(employeesOnly)
+            .AddPolicy(AuthPolicies.Retailer, policy => policy
+                .RequireAuthenticatedUser()
+                .RequireRole(AppRoles.Retailer)
+                .RequireClaim(AppClaimTypes.RetailerId));
 
         return services;
     }

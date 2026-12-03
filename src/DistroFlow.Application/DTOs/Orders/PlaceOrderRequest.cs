@@ -2,12 +2,16 @@ using System.ComponentModel.DataAnnotations;
 
 namespace DistroFlow.Application.DTOs.Orders;
 
-// Only products and quantities: every price is decided on the server.
-public class PlaceOrderRequest : IValidatableObject
+// Placed by an employee, for any retailer of the distributor.
+public class PlaceOrderRequest : OrderLinesRequest
 {
     [Required]
     public Guid? RetailerId { get; set; }
+}
 
+// Only products and quantities: every price is decided on the server.
+public class OrderLinesRequest : IValidatableObject
+{
     [Required]
     [Length(1, 100)]
     public List<PlaceOrderLineRequest> Lines { get; set; } = [];

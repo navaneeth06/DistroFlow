@@ -36,5 +36,5 @@ public class OrdersController : ControllerBase
     public async Task<IActionResult> Place(
         [FromBody] PlaceOrderRequest request,
         CancellationToken cancellationToken) =>
-        this.ToCreatedResult(await _orderService.PlaceAsync(request, cancellationToken));
+        this.ToCreatedResult(await _orderService.PlaceAsync(request.RetailerId!.Value, request.Lines, cancellationToken));
 }
