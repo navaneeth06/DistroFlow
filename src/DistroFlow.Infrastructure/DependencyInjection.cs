@@ -51,6 +51,7 @@ public static class DependencyInjection
         services.AddScoped<IEmployeeRepository, EmployeeRepository>();
         services.AddScoped<IProductRepository, ProductRepository>();
         services.AddScoped<IPriceListRepository, PriceListRepository>();
+        services.AddScoped<IRetailerRepository, RetailerRepository>();
     }
 
     private static void AddIdentityServices(this IServiceCollection services)

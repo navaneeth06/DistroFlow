@@ -12,6 +12,8 @@ public interface IPriceListRepository
     // Tracked, with items, for changes saved with IUnitOfWork.
     Task<PriceList?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
+    Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken = default);
+
     // With items and their products, for display.
     Task<PriceList?> GetDetailsAsync(Guid id, CancellationToken cancellationToken = default);
 }
