@@ -4,6 +4,7 @@ using DistroFlow.Application.Common;
 using DistroFlow.Api.RateLimiting;
 using DistroFlow.Api.Services;
 using DistroFlow.Application.Interfaces.Identity;
+using DistroFlow.Domain.Constants;
 using DistroFlow.Infrastructure.Identity;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -105,11 +106,16 @@ public static class ServiceCollectionExtensions
                 };
             });
 
-        // Secure by default: an endpoint is public only with an explicit [AllowAnonymous].
+        // Secure by default: [Authorize], or no attribute at all, means "an employee".
+        // An endpoint is public only with [AllowAnonymous]; other callers need a policy named on purpose.
+        var employeesOnly = new AuthorizationPolicyBuilder()
+            .RequireAuthenticatedUser()
+            .RequireRole(EmployeeRoles.All)
+            .Build();
+
         services.AddAuthorizationBuilder()
-            .SetFallbackPolicy(new AuthorizationPolicyBuilder()
-                .RequireAuthenticatedUser()
-                .Build());
+            .SetDefaultPolicy(employeesOnly)
+            .SetFallbackPolicy(employeesOnly);
 
         return services;
     }

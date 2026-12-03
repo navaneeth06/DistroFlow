@@ -1,4 +1,5 @@
 using System.Net;
+using DistroFlow.Domain.Constants;
 using DistroFlow.IntegrationTests.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authorization.Infrastructure;
@@ -27,6 +28,45 @@ public class AuthorizationDefaultsTests : IClassFixture<ApiIntegrationTestFactor
 
         Assert.NotNull(fallback);
         Assert.Contains(fallback.Requirements, r => r is DenyAnonymousAuthorizationRequirement);
+    }
+
+    [Fact]
+    public async Task Every_non_public_endpoint_requires_an_employee_role()
+    {
+        var policyProvider = _factory.Services.GetRequiredService<IAuthorizationPolicyProvider>();
+        var endpoints = _factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>();
+
+        foreach (var endpoint in endpoints.Where(e => e.Metadata.GetMetadata<IAllowAnonymous>() is null))
+        {
+            var policy = await AuthorizationPolicy.CombineAsync(
+                             policyProvider, endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>())
+                         ?? await policyProvider.GetFallbackPolicyAsync();
+
+            // All role requirements must pass, so each one must allow employees only.
+            var roleChecks = policy!.Requirements.OfType<RolesAuthorizationRequirement>().ToList();
+            Assert.True(
+                roleChecks.Count > 0 && roleChecks.All(r => r.AllowedRoles.All(EmployeeRoles.All.Contains)),
+                $"{endpoint.RoutePattern.RawText} does not require an employee role.");
+        }
+    }
+
+    [Theory]
+    [InlineData("/api/v1/me")]
+    [InlineData("/api/v1/tenant")]
+    [InlineData("/api/v1/employees")]
+    [InlineData("/api/v1/products")]
+    [InlineData("/api/v1/price-lists")]
+    [InlineData("/api/v1/retailers")]
+    [InlineData("/api/v1/schemes")]
+    [InlineData("/api/v1/orders")]
+    public async Task A_valid_token_without_an_employee_role_is_forbidden(string url)
+    {
+        // E.g. a retailer's token: signed by us and for a real tenant, but not an employee.
+        var token = TestAuth.IssueToken(_factory, Guid.NewGuid(), "Retailer");
+
+        var response = await TestAuth.CreateClientWithToken(_factory, token).GetAsync(url);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
     [Fact]
