@@ -15,6 +15,10 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid
 
     public DbSet<Product> Products => Set<Product>();
 
+    public DbSet<PriceList> PriceLists => Set<PriceList>();
+
+    public DbSet<PriceListItem> PriceListItems => Set<PriceListItem>();
+
     private readonly ICurrentTenant _currentTenant;
 
     public AppDbContext(DbContextOptions<AppDbContext> options, ICurrentTenant currentTenant)
@@ -40,5 +44,11 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid
 
         builder.Entity<Product>()
             .HasQueryFilter(p => p.TenantId == CurrentTenantId);
+
+        builder.Entity<PriceList>()
+            .HasQueryFilter(p => p.TenantId == CurrentTenantId);
+
+        builder.Entity<PriceListItem>()
+            .HasQueryFilter(i => i.TenantId == CurrentTenantId);
     }
 }
