@@ -27,7 +27,6 @@ public class UnitOfWork : IUnitOfWork
             ConstraintName: { } constraintName
         })
         {
-            // Translate to a provider-neutral exception; the original stays as InnerException.
             throw new UniqueConstraintViolationException(constraintName, ex);
         }
     }

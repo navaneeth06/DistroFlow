@@ -1,4 +1,6 @@
+using DistroFlow.Application.Common;
 using DistroFlow.Application.DTOs.Auth;
+using DistroFlow.Application.Errors;
 using DistroFlow.Application.Interfaces.Identity;
 using DistroFlow.Application.Interfaces.Persistence;
 using DistroFlow.Application.Interfaces.Repositories;
@@ -30,58 +32,44 @@ public class AuthService : IAuthService
         _unitOfWork = unitOfWork;
     }
 
-    public Task<SetPasswordResult> SetPasswordAsync(
+    public Task<Result> SetPasswordAsync(
         SetPasswordRequest request,
         CancellationToken cancellationToken = default) =>
         _identityService.SetInitialPasswordAsync(
             request.UserId!.Value, request.Token, request.NewPassword, cancellationToken);
 
-    public async Task<LoginResult> LoginAsync(
+    public async Task<Result<LoginResponse>> LoginAsync(
         LoginRequest request,
         CancellationToken cancellationToken = default)
     {
         var credentials = await _identityService.CheckCredentialsAsync(
             request.Email, request.Password, cancellationToken);
 
-        if (!credentials.Succeeded)
-        {
-            // Locked-out is reported the same as a wrong password: only an existing
-            // account can be locked, so a distinct message would reveal the email exists.
-            return LoginResult.Failure(LoginError.InvalidCredentials);
-        }
+        if (!credentials.IsSuccess)
+            return credentials.Error!;
 
-        var tenant = await _tenantRepository.GetByIdReadOnlyAsync(credentials.TenantId, cancellationToken);
+        var login = credentials.Value;
+
+        var tenant = await _tenantRepository.GetByIdReadOnlyAsync(login.TenantId, cancellationToken);
         if (tenant is null || !tenant.IsActive)
-        {
-            // Safe to say: the caller has already proven they own the account.
-            return LoginResult.Failure(LoginError.TenantSuspended);
-        }
+            return AuthErrors.TenantSuspended; // safe to reveal: the password was correct
 
-        var employee = await _employeeRepository.GetForLoginByUserIdAsync(credentials.UserId, cancellationToken);
+        var employee = await _employeeRepository.GetForLoginByUserIdAsync(login.UserId, cancellationToken);
         if (employee is null || !employee.IsActive)
-        {
-            // Login and employee status are updated together, so this is a safety net.
-            return LoginResult.Failure(LoginError.InvalidCredentials);
-        }
+            return AuthErrors.InvalidCredentials;
 
-        var token = _tokenService.CreateAccessToken(new TokenSubject(
-            credentials.UserId,
-            employee.Id,
-            tenant.Id,
-            credentials.Roles));
+        var token = _tokenService.CreateAccessToken(
+            new TokenSubject(login.UserId, employee.Id, tenant.Id, login.Roles));
 
-        return LoginResult.Success(new LoginResponse
+        return new LoginResponse
         {
             AccessToken = token.Token,
             ExpiresAtUtc = token.ExpiresAtUtc
-        });
+        };
     }
 
-    /// <summary>
-    /// Creates tenant → login → employee in one transaction, so a failure at any step
-    /// (e.g. email already in use) leaves no half-registered distributor behind.
-    /// </summary>
-    public async Task<RegisterDistributorResult> RegisterDistributorAsync(
+    // Tenant, login and employee are created together or not at all.
+    public async Task<Result<RegisterDistributorResponse>> RegisterDistributorAsync(
         RegisterDistributorRequest request,
         CancellationToken cancellationToken = default)
     {
@@ -97,28 +85,21 @@ public class AuthService : IAuthService
         };
         _tenantRepository.Add(tenant);
 
-        // The login row has a foreign key to the tenant, so the tenant is saved first.
+        // The login has a foreign key to the tenant, so save the tenant first.
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         var login = await _identityService.CreateUserAsync(
-            tenant.Id,
-            request.Email,
-            request.Password,
-            EmployeeRoles.Administrator,
-            cancellationToken);
+            tenant.Id, request.Email, request.Password, EmployeeRoles.Administrator, cancellationToken);
 
-        if (!login.Succeeded)
-        {
-            // Returning without commit: disposing the transaction rolls back the tenant insert.
-            return RegisterDistributorResult.Failure(login.Error, login.Messages);
-        }
+        if (!login.IsSuccess)
+            return login.Error!; // no commit, so the tenant is rolled back
 
         var employee = new Employee
         {
             TenantId = tenant.Id,
-            UserId = login.UserId,
+            UserId = login.Value,
             FullName = request.OwnerFullName.Trim(),
-            Phone = string.IsNullOrWhiteSpace(request.OwnerPhone) ? null : request.OwnerPhone.Trim(),
+            Phone = request.OwnerPhone.NullIfBlank(),
             CreatedAtUtc = now
         };
         _employeeRepository.Add(employee);
@@ -126,11 +107,11 @@ public class AuthService : IAuthService
         await _unitOfWork.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
-        return RegisterDistributorResult.Success(new RegisterDistributorResponse
+        return new RegisterDistributorResponse
         {
             TenantId = tenant.Id,
             EmployeeId = employee.Id,
-            UserId = login.UserId!.Value
-        });
+            UserId = login.Value
+        };
     }
 }

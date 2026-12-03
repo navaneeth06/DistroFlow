@@ -33,6 +33,5 @@ public class UpdateTenantRequest
     [ValidTimeZone]
     public string TimeZoneId { get; set; } = "Asia/Kolkata";
 
-    // No IsActive: suspending/reactivating a distributor is a platform decision,
-    // not something a distributor's own administrator may change.
+    // No IsActive: suspending a distributor is a platform decision, not the distributor's.
 }

@@ -1,19 +1,19 @@
+using DistroFlow.Application.Common;
 using DistroFlow.Application.DTOs.Auth;
-using DistroFlow.Application.Interfaces.Identity;
 
 namespace DistroFlow.Application.Interfaces.Services;
 
 public interface IAuthService
 {
-    Task<RegisterDistributorResult> RegisterDistributorAsync(
+    Task<Result<RegisterDistributorResponse>> RegisterDistributorAsync(
         RegisterDistributorRequest request,
         CancellationToken cancellationToken = default);
 
-    Task<LoginResult> LoginAsync(
+    Task<Result<LoginResponse>> LoginAsync(
         LoginRequest request,
         CancellationToken cancellationToken = default);
 
-    Task<SetPasswordResult> SetPasswordAsync(
+    Task<Result> SetPasswordAsync(
         SetPasswordRequest request,
         CancellationToken cancellationToken = default);
 }

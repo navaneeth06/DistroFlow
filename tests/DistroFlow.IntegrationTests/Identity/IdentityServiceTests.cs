@@ -1,3 +1,4 @@
+using DistroFlow.Application.Common;
 using DistroFlow.Application.Interfaces.Identity;
 using DistroFlow.Domain.Constants;
 using DistroFlow.Domain.Entities;
@@ -33,8 +34,8 @@ public class IdentityServiceTests : IClassFixture<ApiIntegrationTestFactory>
 
         var result = await service.CreateUserAsync(tenant.Id, email, ValidPassword, EmployeeRoles.Administrator);
 
-        Assert.True(result.Succeeded);
-        var user = await userManager.FindByIdAsync(result.UserId!.Value.ToString());
+        Assert.True(result.IsSuccess);
+        var user = await userManager.FindByIdAsync(result.Value.ToString());
         Assert.NotNull(user);
         Assert.Equal(tenant.Id, user.TenantId);
         Assert.Equal(email, user.Email);
@@ -44,7 +45,7 @@ public class IdentityServiceTests : IClassFixture<ApiIntegrationTestFactory>
     }
 
     [Fact]
-    public async Task CreateUser_returns_EmailInUse_when_email_is_active_in_another_tenant()
+    public async Task CreateUser_returns_conflict_when_email_is_active_in_another_tenant()
     {
         var tenantA = await CreateTenantAsync();
         var tenantB = await CreateTenantAsync();
@@ -53,7 +54,7 @@ public class IdentityServiceTests : IClassFixture<ApiIntegrationTestFactory>
         await using (var first = _factory.Services.CreateAsyncScope())
         {
             var service = first.ServiceProvider.GetRequiredService<IIdentityService>();
-            Assert.True((await service.CreateUserAsync(tenantA.Id, email, ValidPassword, EmployeeRoles.SalesStaff)).Succeeded);
+            Assert.True((await service.CreateUserAsync(tenantA.Id, email, ValidPassword, EmployeeRoles.SalesStaff)).IsSuccess);
         }
 
         await using var scope = _factory.Services.CreateAsyncScope();
@@ -64,9 +65,8 @@ public class IdentityServiceTests : IClassFixture<ApiIntegrationTestFactory>
         var result = await secondService.CreateUserAsync(
             tenantB.Id, email.ToUpperInvariant(), ValidPassword, EmployeeRoles.SalesStaff);
 
-        Assert.False(result.Succeeded);
-        Assert.Equal(CreateUserError.EmailInUse, result.Error);
-        Assert.Null(result.UserId);
+        Assert.False(result.IsSuccess);
+        Assert.Equal(ErrorType.Conflict, result.Error!.Type);
 
         // The failed insert must not stay tracked and be retried by a later save.
         Assert.DoesNotContain(db.ChangeTracker.Entries<ApplicationUser>(), e => e.State == EntityState.Added);
@@ -75,7 +75,7 @@ public class IdentityServiceTests : IClassFixture<ApiIntegrationTestFactory>
     }
 
     [Fact]
-    public async Task CreateUser_returns_ValidationFailed_for_weak_password_and_saves_nothing()
+    public async Task CreateUser_returns_validation_error_for_weak_password_and_saves_nothing()
     {
         var tenant = await CreateTenantAsync();
 
@@ -85,9 +85,9 @@ public class IdentityServiceTests : IClassFixture<ApiIntegrationTestFactory>
 
         var result = await service.CreateUserAsync(tenant.Id, UniqueEmail(), "short", EmployeeRoles.SalesStaff);
 
-        Assert.False(result.Succeeded);
-        Assert.Equal(CreateUserError.ValidationFailed, result.Error);
-        Assert.NotEmpty(result.Messages);
+        Assert.False(result.IsSuccess);
+        Assert.Equal(ErrorType.Validation, result.Error!.Type);
+        Assert.NotEmpty(result.Error.FieldErrors!["Password"]);
         Assert.Equal(0, await db.Users.CountAsync(u => u.TenantId == tenant.Id));
     }
 
@@ -103,8 +103,8 @@ public class IdentityServiceTests : IClassFixture<ApiIntegrationTestFactory>
         var result = await service.CreateInvitedUserAsync(
             tenant.Id, UniqueEmail(), [EmployeeRoles.SalesStaff, EmployeeRoles.Approver]);
 
-        Assert.True(result.Succeeded);
-        var user = await userManager.FindByIdAsync(result.UserId!.Value.ToString());
+        Assert.True(result.IsSuccess);
+        var user = await userManager.FindByIdAsync(result.Value.ToString());
         Assert.NotNull(user);
         Assert.False(await userManager.HasPasswordAsync(user));
         Assert.Equal(
@@ -122,8 +122,8 @@ public class IdentityServiceTests : IClassFixture<ApiIntegrationTestFactory>
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
 
         var created = await service.CreateInvitedUserAsync(tenant.Id, UniqueEmail(), [EmployeeRoles.SalesStaff]);
-        var token = await service.GeneratePasswordSetupTokenAsync(created.UserId!.Value);
-        var user = (await userManager.FindByIdAsync(created.UserId.Value.ToString()))!;
+        var token = await service.GeneratePasswordSetupTokenAsync(created.Value);
+        var user = (await userManager.FindByIdAsync(created.Value.ToString()))!;
 
         var first = await userManager.ResetPasswordAsync(user, token, ValidPassword);
         var reused = await userManager.ResetPasswordAsync(user, token, "An0ther!Passw0rd");
@@ -145,9 +145,9 @@ public class IdentityServiceTests : IClassFixture<ApiIntegrationTestFactory>
         var created = await service.CreateInvitedUserAsync(
             tenant.Id, UniqueEmail(), [EmployeeRoles.SalesStaff, EmployeeRoles.Approver]);
 
-        await service.ReplaceRolesAsync(created.UserId!.Value, [EmployeeRoles.Approver, EmployeeRoles.DispatchStaff]);
+        await service.ReplaceRolesAsync(created.Value, [EmployeeRoles.Approver, EmployeeRoles.DispatchStaff]);
 
-        var user = (await userManager.FindByIdAsync(created.UserId.Value.ToString()))!;
+        var user = (await userManager.FindByIdAsync(created.Value.ToString()))!;
         Assert.Equal(
             [EmployeeRoles.Approver, EmployeeRoles.DispatchStaff],
             (await userManager.GetRolesAsync(user)).Order());
@@ -167,7 +167,7 @@ public class IdentityServiceTests : IClassFixture<ApiIntegrationTestFactory>
         await service.CreateInvitedUserAsync(tenant.Id, UniqueEmail(), [EmployeeRoles.SalesStaff]);             // not an admin
         await service.CreateInvitedUserAsync(otherTenant.Id, UniqueEmail(), [EmployeeRoles.Administrator]);     // other tenant
         var inactive = await service.CreateInvitedUserAsync(tenant.Id, UniqueEmail(), [EmployeeRoles.Administrator]);
-        (await db.Users.SingleAsync(u => u.Id == inactive.UserId)).IsActive = false;                          // inactive
+        (await db.Users.SingleAsync(u => u.Id == inactive.Value)).IsActive = false;                          // inactive
         await db.SaveChangesAsync();
 
         Assert.Equal(1, await service.CountActiveAdministratorsAsync(tenant.Id));
@@ -183,12 +183,12 @@ public class IdentityServiceTests : IClassFixture<ApiIntegrationTestFactory>
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
 
         var created = await service.CreateInvitedUserAsync(tenant.Id, UniqueEmail(), [EmployeeRoles.SalesStaff]);
-        var token = await service.GeneratePasswordSetupTokenAsync(created.UserId!.Value);
+        var token = await service.GeneratePasswordSetupTokenAsync(created.Value);
 
-        var result = await service.SetLoginActiveAsync(created.UserId.Value, isActive: false);
+        var result = await service.SetLoginActiveAsync(created.Value, isActive: false);
 
-        Assert.Equal(SetLoginActiveResult.Succeeded, result);
-        var user = (await userManager.FindByIdAsync(created.UserId.Value.ToString()))!;
+        Assert.True(result.IsSuccess);
+        var user = (await userManager.FindByIdAsync(created.Value.ToString()))!;
         Assert.False(user.IsActive);
         Assert.False(await userManager.VerifyUserTokenAsync(
             user,
@@ -207,16 +207,16 @@ public class IdentityServiceTests : IClassFixture<ApiIntegrationTestFactory>
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
         var created = await service.CreateInvitedUserAsync(tenant.Id, UniqueEmail(), [EmployeeRoles.SalesStaff]);
-        await service.SetLoginActiveAsync(created.UserId!.Value, isActive: false);
+        await service.SetLoginActiveAsync(created.Value, isActive: false);
 
-        var result = await service.SetLoginActiveAsync(created.UserId.Value, isActive: true);
+        var result = await service.SetLoginActiveAsync(created.Value, isActive: true);
 
-        Assert.Equal(SetLoginActiveResult.Succeeded, result);
-        Assert.True((await db.Users.AsNoTracking().SingleAsync(u => u.Id == created.UserId)).IsActive);
+        Assert.True(result.IsSuccess);
+        Assert.True((await db.Users.AsNoTracking().SingleAsync(u => u.Id == created.Value)).IsActive);
     }
 
     [Fact]
-    public async Task Reactivating_a_login_whose_email_is_active_elsewhere_returns_EmailInUse()
+    public async Task Reactivating_a_login_whose_email_is_active_elsewhere_returns_conflict()
     {
         var oldEmployer = await CreateTenantAsync();
         var newEmployer = await CreateTenantAsync();
@@ -226,9 +226,9 @@ public class IdentityServiceTests : IClassFixture<ApiIntegrationTestFactory>
         await using (var setup = _factory.Services.CreateAsyncScope())
         {
             var setupService = setup.ServiceProvider.GetRequiredService<IIdentityService>();
-            oldLogin = (await setupService.CreateInvitedUserAsync(oldEmployer.Id, email, [EmployeeRoles.SalesStaff])).UserId!.Value;
+            oldLogin = (await setupService.CreateInvitedUserAsync(oldEmployer.Id, email, [EmployeeRoles.SalesStaff])).Value;
             await setupService.SetLoginActiveAsync(oldLogin, isActive: false);   // left the old job
-            Assert.True((await setupService.CreateInvitedUserAsync(newEmployer.Id, email, [EmployeeRoles.SalesStaff])).Succeeded);
+            Assert.True((await setupService.CreateInvitedUserAsync(newEmployer.Id, email, [EmployeeRoles.SalesStaff])).IsSuccess);
         }
 
         await using var scope = _factory.Services.CreateAsyncScope();
@@ -237,7 +237,7 @@ public class IdentityServiceTests : IClassFixture<ApiIntegrationTestFactory>
 
         var result = await service.SetLoginActiveAsync(oldLogin, isActive: true);
 
-        Assert.Equal(SetLoginActiveResult.EmailInUse, result);
+        Assert.Equal(ErrorType.Conflict, result.Error!.Type);
         Assert.False((await db.Users.AsNoTracking().SingleAsync(u => u.Id == oldLogin)).IsActive);
     }
 

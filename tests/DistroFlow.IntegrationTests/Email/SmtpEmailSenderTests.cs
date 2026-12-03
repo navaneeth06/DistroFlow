@@ -8,9 +8,6 @@ using Microsoft.Extensions.Options;
 
 namespace DistroFlow.IntegrationTests.Email;
 
-/// <summary>
-/// Sends real SMTP mail to a Mailpit container and reads it back through Mailpit's API.
-/// </summary>
 public class SmtpEmailSenderTests : IAsyncLifetime
 {
     private const int SmtpPort = 1025;
@@ -56,8 +53,7 @@ public class SmtpEmailSenderTests : IAsyncLifetime
     [Fact]
     public async Task With_tls_enabled_it_refuses_a_server_without_tls_instead_of_sending_in_plain_text()
     {
-        // Mailpit offers no STARTTLS. With UseTls = true, sending must fail rather than
-        // silently fall back to an unencrypted connection.
+        // Mailpit has no STARTTLS, so this must fail instead of falling back to plain text.
         var sender = CreateSender(useTls: true);
 
         await Assert.ThrowsAnyAsync<Exception>(() => sender.SendAsync(

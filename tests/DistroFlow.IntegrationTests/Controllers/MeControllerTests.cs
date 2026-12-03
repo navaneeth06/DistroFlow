@@ -12,9 +12,6 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace DistroFlow.IntegrationTests.Controllers;
 
-/// <summary>
-/// End-to-end proof that bearer authentication accepts only tokens we issued, unmodified and unexpired.
-/// </summary>
 public class MeControllerTests : IClassFixture<ApiIntegrationTestFactory>
 {
     private const string MeUrl = "/api/v1/me";
@@ -45,7 +42,7 @@ public class MeControllerTests : IClassFixture<ApiIntegrationTestFactory>
         var response = await GetMeAsync(token);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var data = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data");
+        var data = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal(tenantId, data.GetProperty("tenantId").GetGuid());
         Assert.NotEqual(Guid.Empty, data.GetProperty("userId").GetGuid());
         Assert.NotEqual(Guid.Empty, data.GetProperty("employeeId").GetGuid());
@@ -137,11 +134,11 @@ public class MeControllerTests : IClassFixture<ApiIntegrationTestFactory>
             password = Password
         });
         var tenantId = (await register.Content.ReadFromJsonAsync<JsonElement>())
-            .GetProperty("data").GetProperty("tenantId").GetGuid();
+            .GetProperty("tenantId").GetGuid();
 
         var login = await _client.PostAsJsonAsync("/api/v1/auth/login", new { email, password = Password });
         var token = (await login.Content.ReadFromJsonAsync<JsonElement>())
-            .GetProperty("data").GetProperty("accessToken").GetString()!;
+            .GetProperty("accessToken").GetString()!;
 
         return (token, tenantId);
     }

@@ -34,7 +34,7 @@ public class AuthLoginTests : IClassFixture<ApiIntegrationTestFactory>
         var response = await LoginAsync(owner.Email, Password);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var data = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data");
+        var data = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("Bearer", data.GetProperty("tokenType").GetString());
         Assert.True(data.GetProperty("expiresAtUtc").GetDateTime() > DateTime.UtcNow);
 
@@ -65,10 +65,8 @@ public class AuthLoginTests : IClassFixture<ApiIntegrationTestFactory>
 
         Assert.Equal(HttpStatusCode.Unauthorized, wrongPassword.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, unknownEmail.StatusCode);
-        Assert.Equal(
-            await wrongPassword.Content.ReadAsStringAsync(),
-            await unknownEmail.Content.ReadAsStringAsync());
         Assert.Equal(InvalidCredentialsMessage, await MessageOf(wrongPassword));
+        Assert.Equal(InvalidCredentialsMessage, await MessageOf(unknownEmail));
     }
 
     [Fact]
@@ -138,7 +136,7 @@ public class AuthLoginTests : IClassFixture<ApiIntegrationTestFactory>
         var response = await LoginAsync(email, Password);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var data = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data");
+        var data = await response.Content.ReadFromJsonAsync<JsonElement>();
         var token = new JsonWebToken(data.GetProperty("accessToken").GetString());
         Assert.Equal(newJob.TenantId.ToString(), token.GetClaim(AppClaimTypes.TenantId).Value);
         Assert.NotEqual(oldJob.TenantId, newJob.TenantId);
@@ -161,7 +159,7 @@ public class AuthLoginTests : IClassFixture<ApiIntegrationTestFactory>
         });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
 
-        var data = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data");
+        var data = await response.Content.ReadFromJsonAsync<JsonElement>();
         return new RegisteredOwner(
             email,
             data.GetProperty("tenantId").GetGuid(),
@@ -169,16 +167,13 @@ public class AuthLoginTests : IClassFixture<ApiIntegrationTestFactory>
             data.GetProperty("userId").GetGuid());
     }
 
-    /// <summary>
-    /// Deactivates both rows directly; the deactivate endpoint arrives with employee management.
-    /// </summary>
     private async Task DeactivateAsync(RegisteredOwner owner)
     {
         await using var scope = _factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
         var user = await db.Users.SingleAsync(u => u.Id == owner.UserId);
-        // Test setup runs outside any request (no tenant), so bypass the tenant filter.
+        // No request, so no tenant: bypass the filter.
         var employee = await db.Employees.IgnoreQueryFilters().SingleAsync(e => e.Id == owner.EmployeeId);
         user.IsActive = false;
         employee.Deactivate(DateTime.UtcNow);
@@ -189,5 +184,5 @@ public class AuthLoginTests : IClassFixture<ApiIntegrationTestFactory>
         _client.PostAsJsonAsync(LoginUrl, new { email, password });
 
     private static async Task<string?> MessageOf(HttpResponseMessage response) =>
-        (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("message").GetString();
+        (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("detail").GetString();
 }

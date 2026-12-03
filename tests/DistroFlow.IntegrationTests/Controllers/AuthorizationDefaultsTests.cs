@@ -7,10 +7,6 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace DistroFlow.IntegrationTests.Controllers;
 
-/// <summary>
-/// Proves the API is secure by default: login is required everywhere unless an
-/// endpoint is deliberately, visibly public.
-/// </summary>
 public class AuthorizationDefaultsTests : IClassFixture<ApiIntegrationTestFactory>
 {
     private readonly ApiIntegrationTestFactory _factory;
@@ -36,15 +32,15 @@ public class AuthorizationDefaultsTests : IClassFixture<ApiIntegrationTestFactor
     [Fact]
     public void Only_the_expected_endpoints_are_public()
     {
-        // If this fails, a new endpoint allows anonymous access. Make sure that is
-        // intended, then add it here so the decision is reviewed in the diff.
+        // A new public endpoint must be added here on purpose, so it shows up in review.
         string[] expectedPublic =
         [
-            "GET health/database",
+            "ANY health/live",
+            "ANY health/ready",
             "GET openapi/{documentName}.json",
             "POST api/v1/auth/login",
             "POST api/v1/auth/register",
-            "POST api/v1/auth/set-password" // invited employee is not logged in yet; protected by the signed token
+            "POST api/v1/auth/set-password"
         ];
 
         var endpoints = _factory.Services.GetRequiredService<EndpointDataSource>().Endpoints;
@@ -60,10 +56,12 @@ public class AuthorizationDefaultsTests : IClassFixture<ApiIntegrationTestFactor
         Assert.Equal(expectedPublic, actualPublic);
     }
 
-    [Fact]
-    public async Task Health_check_is_reachable_without_a_token()
+    [Theory]
+    [InlineData("/health/live")]
+    [InlineData("/health/ready")]
+    public async Task Health_checks_are_reachable_without_a_token(string url)
     {
-        var response = await _anonymous.GetAsync("/health/database");
+        var response = await _anonymous.GetAsync(url);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
@@ -76,5 +74,14 @@ public class AuthorizationDefaultsTests : IClassFixture<ApiIntegrationTestFactor
         var response = await _anonymous.GetAsync(url);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Errors_are_returned_as_problem_details()
+    {
+        var response = await _anonymous.GetAsync("/api/v1/me");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
     }
 }

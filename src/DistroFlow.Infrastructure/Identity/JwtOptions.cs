@@ -2,11 +2,6 @@ using System.ComponentModel.DataAnnotations;
 
 namespace DistroFlow.Infrastructure.Identity;
 
-/// <summary>
-/// Bound from the "Jwt" configuration section. Issuer/audience/lifetime live in appsettings.json;
-/// the signing key is a secret and comes from user-secrets (dev) or environment variables (prod).
-/// Validated at startup so a missing or weak key fails fast instead of on the first login.
-/// </summary>
 public sealed class JwtOptions
 {
     public const string SectionName = "Jwt";
@@ -17,12 +12,12 @@ public sealed class JwtOptions
     [Required]
     public string Audience { get; init; } = string.Empty;
 
-    /// <summary>HMAC-SHA256 key; at least 32 characters (256 bits).</summary>
+    // HMAC-SHA256 needs at least 256 bits.
     [Required]
     [MinLength(32)]
     public string SigningKey { get; init; } = string.Empty;
 
-    /// <summary>Kept short: a JWT stays valid until it expires, even if the employee is deactivated.</summary>
+    // Short, because a token stays valid until it expires, even after deactivation.
     [Range(1, 1440)]
     public int AccessTokenMinutes { get; init; } = 30;
 }

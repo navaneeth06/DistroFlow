@@ -2,10 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace DistroFlow.Application.DTOs.Employees;
 
-/// <summary>
-/// Full replacement of the editable profile fields (PUT): omitting phone or code clears it.
-/// Email and roles are changed elsewhere (email is the login; roles have their own rules).
-/// </summary>
+// PUT semantics: omitting phone or employee code clears it.
 public class UpdateEmployeeRequest
 {
     [Required]

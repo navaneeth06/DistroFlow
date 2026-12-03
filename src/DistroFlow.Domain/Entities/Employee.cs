@@ -1,17 +1,7 @@
 namespace DistroFlow.Domain.Entities;
 
-/// <summary>
-/// A person who works for a distributor (tenant) and uses DistroFlow.
-/// </summary>
-/// <remarks>
-/// Privacy (DPDP Act, 2023):
-/// - Data minimisation: only what is needed to identify the actor on orders, approvals and audit
-///   entries. Do not add Aadhaar, PAN, date of birth, home address, bank details or photos;
-///   DistroFlow does not run payroll or HR.
-/// - The login email lives only on the Identity user. It is not copied here.
-/// - Erasure: <see cref="Anonymise"/> removes personal data but keeps the row and its Id, so
-///   records that must be retained (invoices, audit) still point to "a former employee".
-/// </remarks>
+// Privacy (DPDP Act): keep only what identifies the actor on orders and audit entries.
+// No Aadhaar, PAN, date of birth, address or bank details. The email lives on the login only.
 public class Employee
 {
     public const string AnonymisedName = "Former employee";
@@ -22,17 +12,14 @@ public class Employee
 
     public Tenant Tenant { get; set; } = null!;
 
-    /// <summary>
-    /// Login account (Identity user). Null after anonymisation, when the account is deleted.
-    /// </summary>
+    // Null after anonymisation, when the login is deleted.
     public Guid? UserId { get; set; }
 
-    /// <summary>Optional internal code assigned by the distributor, unique per tenant.</summary>
     public string? EmployeeCode { get; set; }
 
     public string FullName { get; set; } = string.Empty;
 
-    /// <summary>Work phone in E.164 format, optional.</summary>
+    // E.164 format.
     public string? Phone { get; set; }
 
     public EmployeeStatus Status { get; private set; } = EmployeeStatus.Active;
@@ -59,10 +46,6 @@ public class Employee
         UpdatedAtUtc = utcNow;
     }
 
-    /// <summary>
-    /// Changes the profile details. Not allowed once anonymised: that data was erased on
-    /// purpose and must not be re-entered.
-    /// </summary>
     public void UpdateProfile(string fullName, string? phone, string? employeeCode, DateTime utcNow)
     {
         if (Status == EmployeeStatus.Anonymised)
@@ -93,10 +76,8 @@ public class Employee
         UpdatedAtUtc = utcNow;
     }
 
-    /// <summary>
-    /// Erases personal data (right to erasure, or the end of the retention period).
-    /// The caller must also delete the Identity user in the same transaction.
-    /// </summary>
+    // Keeps the row so invoices and audit entries still point to "a former employee".
+    // The caller must delete the login in the same transaction.
     public void Anonymise(DateTime utcNow)
     {
         if (Status == EmployeeStatus.Anonymised)

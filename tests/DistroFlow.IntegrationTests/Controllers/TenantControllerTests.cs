@@ -39,7 +39,7 @@ public class TenantControllerTests : IClassFixture<ApiIntegrationTestFactory>
         var response = await TestAuth.CreateClientWithToken(_factory, a.AccessToken).GetAsync(TenantUrl);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var data = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data");
+        var data = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal(a.TenantId, data.GetProperty("id").GetGuid());
         Assert.Equal(a.BusinessName, data.GetProperty("name").GetString());
     }
@@ -65,7 +65,7 @@ public class TenantControllerTests : IClassFixture<ApiIntegrationTestFactory>
             .PutAsJsonAsync(TenantUrl, ValidUpdate("Updated Distributor"));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var data = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data");
+        var data = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("Updated Distributor", data.GetProperty("name").GetString());
         Assert.Equal("USD", data.GetProperty("currencyCode").GetString());
         Assert.Equal("UPD", data.GetProperty("invoicePrefix").GetString());

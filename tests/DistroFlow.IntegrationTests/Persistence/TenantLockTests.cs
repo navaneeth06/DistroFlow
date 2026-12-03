@@ -9,7 +9,6 @@ using Npgsql;
 
 namespace DistroFlow.IntegrationTests.Persistence;
 
-/// <summary>Proves the tenant row lock really makes a second transaction wait.</summary>
 public class TenantLockTests : IClassFixture<ApiIntegrationTestFactory>
 {
     private readonly ApiIntegrationTestFactory _factory;
@@ -60,7 +59,6 @@ public class TenantLockTests : IClassFixture<ApiIntegrationTestFactory>
         await Assert.ThrowsAsync<InvalidOperationException>(() => Tenants(scope).LockForUpdateAsync(tenantId));
     }
 
-    /// <summary>Tries to lock in a separate transaction, waiting at most 300 ms.</summary>
     private async Task TryLockWithTimeoutAsync(Guid tenantId)
     {
         await using var scope = _factory.Services.CreateAsyncScope();

@@ -1,4 +1,3 @@
-
 namespace DistroFlow.Domain.Entities;
 
 public class Tenant

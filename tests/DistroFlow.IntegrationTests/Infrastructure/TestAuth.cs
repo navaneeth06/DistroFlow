@@ -16,12 +16,10 @@ public sealed record RegisteredDistributor(
     string Email,
     string AccessToken);
 
-/// <summary>Helpers for getting authenticated clients in integration tests.</summary>
 public static class TestAuth
 {
     public const string Password = "Str0ng!Passw0rd";
 
-    /// <summary>Registers a new distributor through the real API and logs its owner in.</summary>
     public static async Task<RegisteredDistributor> RegisterAndLoginAsync(HttpClient client)
     {
         var businessName = $"Distributor {Guid.NewGuid():N}";
@@ -36,12 +34,12 @@ public static class TestAuth
             password = Password
         });
         register.EnsureSuccessStatusCode();
-        var data = (await register.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data");
+        var data = await register.Content.ReadFromJsonAsync<JsonElement>();
 
         var login = await client.PostAsJsonAsync("/api/v1/auth/login", new { email, password = Password });
         login.EnsureSuccessStatusCode();
         var token = (await login.Content.ReadFromJsonAsync<JsonElement>())
-            .GetProperty("data").GetProperty("accessToken").GetString()!;
+            .GetProperty("accessToken").GetString()!;
 
         return new RegisteredDistributor(
             data.GetProperty("tenantId").GetGuid(),
@@ -52,10 +50,7 @@ public static class TestAuth
             token);
     }
 
-    /// <summary>
-    /// Issues a valid token for a tenant with chosen roles, using the app's real signing settings.
-    /// Lets tests act as e.g. Sales Staff before employee management exists.
-    /// </summary>
+    // Signed with the app's real settings, for acting as any role without creating an employee.
     public static string IssueToken(ApiIntegrationTestFactory factory, Guid tenantId, params string[] roles)
     {
         var options = factory.Services.GetRequiredService<IOptions<JwtOptions>>();

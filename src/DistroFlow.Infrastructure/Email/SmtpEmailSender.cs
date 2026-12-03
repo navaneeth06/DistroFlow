@@ -6,7 +6,6 @@ using MimeKit;
 
 namespace DistroFlow.Infrastructure.Email;
 
-/// <summary>Sends email over SMTP with MailKit (works with Mailpit locally and any SMTP provider).</summary>
 public class SmtpEmailSender : IEmailSender
 {
     private readonly SmtpOptions _options;
@@ -28,7 +27,7 @@ public class SmtpEmailSender : IEmailSender
             TextBody = message.TextBody
         }.ToMessageBody();
 
-        // A new connection per email keeps this simple; fine for low volume (invites).
+        // One connection per email: simple, and fine for low volume.
         using var client = new SmtpClient();
 
         await client.ConnectAsync(_options.Host, _options.Port, SocketOptions(), cancellationToken);
@@ -42,10 +41,7 @@ public class SmtpEmailSender : IEmailSender
         await client.DisconnectAsync(quit: true, cancellationToken);
     }
 
-    /// <summary>
-    /// TLS is required when enabled (never silently downgraded to plain text, which would
-    /// expose the SMTP password). Port 465 uses TLS from the start; others upgrade via STARTTLS.
-    /// </summary>
+    // Never falls back to plain text, which would expose the SMTP password.
     private SecureSocketOptions SocketOptions()
     {
         if (!_options.UseTls)

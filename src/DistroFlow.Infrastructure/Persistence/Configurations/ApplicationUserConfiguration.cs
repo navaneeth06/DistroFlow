@@ -15,10 +15,8 @@ public class ApplicationUserConfiguration : IEntityTypeConfiguration<Application
 
         builder.HasIndex(u => u.TenantId);
 
-        // An email may be reused after the person leaves a distributor (account deactivated),
-        // but at any moment it belongs to at most one active account. Enforced by the database
-        // so two distributors adding the same email at the same time cannot both succeed.
-        // Overrides Identity's default non-unique "EmailIndex".
+        // One active account per email; deactivated accounts free the email for reuse.
+        // Replaces Identity's default non-unique EmailIndex.
         builder.HasIndex(u => u.NormalizedEmail)
             .HasDatabaseName("EmailIndex")
             .IsUnique()

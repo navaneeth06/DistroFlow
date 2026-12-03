@@ -35,7 +35,7 @@ public class AuthControllerTests : IClassFixture<ApiIntegrationTestFactory>
         var response = await _client.PostAsJsonAsync(RegisterUrl, request);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        var data = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data");
+        var data = await response.Content.ReadFromJsonAsync<JsonElement>();
         var tenantId = data.GetProperty("tenantId").GetGuid();
         var employeeId = data.GetProperty("employeeId").GetGuid();
         var userId = data.GetProperty("userId").GetGuid();
@@ -55,7 +55,7 @@ public class AuthControllerTests : IClassFixture<ApiIntegrationTestFactory>
         Assert.True(await userManager.CheckPasswordAsync(user, ValidPassword));
         Assert.True(await userManager.IsInRoleAsync(user, EmployeeRoles.Administrator));
 
-        // Verifying the database directly, outside any request (no tenant): bypass the tenant filter.
+        // No request, so no tenant: bypass the filter.
         var employee = await db.Employees.IgnoreQueryFilters().AsNoTracking().SingleAsync(e => e.Id == employeeId);
         Assert.Equal(tenantId, employee.TenantId);
         Assert.Equal(userId, employee.UserId);
@@ -76,9 +76,9 @@ public class AuthControllerTests : IClassFixture<ApiIntegrationTestFactory>
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.False(body.GetProperty("success").GetBoolean());
+        Assert.Equal(409, body.GetProperty("status").GetInt32());
 
-        // The tenant row was inserted before the login failed; the transaction must have rolled it back.
+        // The tenant was inserted before the login failed, so it must have been rolled back.
         Assert.False(await TenantExistsAsync(secondBusiness));
     }
 

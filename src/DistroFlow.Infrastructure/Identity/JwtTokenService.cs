@@ -34,7 +34,6 @@ public class JwtTokenService : ITokenService
             new(AppClaimTypes.UserId, subject.UserId.ToString()),
             new(AppClaimTypes.EmployeeId, subject.EmployeeId.ToString()),
             new(AppClaimTypes.TenantId, subject.TenantId.ToString()),
-            // Unique token id: lets a specific token be identified/revoked later if needed.
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
         };
         claims.AddRange(subject.Roles.Select(role => new Claim(AppClaimTypes.Role, role)));

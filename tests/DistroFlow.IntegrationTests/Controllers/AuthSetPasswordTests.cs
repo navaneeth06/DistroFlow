@@ -12,7 +12,6 @@ using Microsoft.IdentityModel.JsonWebTokens;
 
 namespace DistroFlow.IntegrationTests.Controllers;
 
-/// <summary>The full invite journey: invited → email link → set password → log in.</summary>
 public class AuthSetPasswordTests : IClassFixture<ApiIntegrationTestFactory>
 {
     private const string SetPasswordUrl = "/api/v1/auth/set-password";
@@ -37,12 +36,12 @@ public class AuthSetPasswordTests : IClassFixture<ApiIntegrationTestFactory>
 
         var response = await SetPasswordAsync(userId, token, NewPassword);
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
 
         var login = await _anonymous.PostAsJsonAsync("/api/v1/auth/login", new { email = invitee.Email, password = NewPassword });
         Assert.Equal(HttpStatusCode.OK, login.StatusCode);
         var accessToken = new JsonWebToken((await login.Content.ReadFromJsonAsync<JsonElement>())
-            .GetProperty("data").GetProperty("accessToken").GetString());
+            .GetProperty("accessToken").GetString());
         Assert.Equal(admin.TenantId.ToString(), accessToken.GetClaim(AppClaimTypes.TenantId).Value);
         Assert.Equal(invitee.EmployeeId.ToString(), accessToken.GetClaim(AppClaimTypes.EmployeeId).Value);
         Assert.Equal(EmployeeRoles.DispatchStaff, accessToken.GetClaim(AppClaimTypes.Role).Value);
@@ -72,7 +71,7 @@ public class AuthSetPasswordTests : IClassFixture<ApiIntegrationTestFactory>
         var first = await SetPasswordAsync(userId, token, NewPassword);
         var second = await SetPasswordAsync(userId, token, "Sec0nd!Passw0rd");
 
-        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, first.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, second.StatusCode);
         Assert.Equal(InvalidLinkMessage, await MessageOf(second));
     }
@@ -89,7 +88,8 @@ public class AuthSetPasswordTests : IClassFixture<ApiIntegrationTestFactory>
 
         Assert.Equal(HttpStatusCode.BadRequest, tampered.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, unknownUser.StatusCode);
-        Assert.Equal(await tampered.Content.ReadAsStringAsync(), await unknownUser.Content.ReadAsStringAsync());
+        Assert.Equal(InvalidLinkMessage, await MessageOf(tampered));
+        Assert.Equal(InvalidLinkMessage, await MessageOf(unknownUser));
     }
 
     [Fact]
@@ -105,13 +105,12 @@ public class AuthSetPasswordTests : IClassFixture<ApiIntegrationTestFactory>
         Assert.Equal(HttpStatusCode.BadRequest, weak.StatusCode);
         var errors = (await weak.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("errors");
         Assert.True(errors.GetProperty("NewPassword").GetArrayLength() > 0);
-        Assert.Equal(HttpStatusCode.OK, retry.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, retry.StatusCode);
     }
 
     [Fact]
     public async Task Cannot_be_used_to_reset_the_password_of_an_account_that_already_has_one()
     {
-        // The owner registered with a password. Even with a valid token, this endpoint must refuse.
         var owner = await TestAuth.RegisterAndLoginAsync(_anonymous);
         string token;
         await using (var scope = _factory.Services.CreateAsyncScope())
@@ -160,7 +159,7 @@ public class AuthSetPasswordTests : IClassFixture<ApiIntegrationTestFactory>
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
 
         var employeeId = (await response.Content.ReadFromJsonAsync<JsonElement>())
-            .GetProperty("data").GetProperty("employee").GetProperty("id").GetGuid();
+            .GetProperty("employee").GetProperty("id").GetGuid();
         return new Invitee(employeeId, email);
     }
 
@@ -168,5 +167,5 @@ public class AuthSetPasswordTests : IClassFixture<ApiIntegrationTestFactory>
         _anonymous.PostAsJsonAsync(SetPasswordUrl, new { userId, token, newPassword });
 
     private static async Task<string?> MessageOf(HttpResponseMessage response) =>
-        (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("message").GetString();
+        (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("detail").GetString();
 }

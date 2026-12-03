@@ -1,3 +1,5 @@
+using DistroFlow.Application.Common;
+using DistroFlow.Application.Errors;
 using DistroFlow.Application.Interfaces.Identity;
 using DistroFlow.Domain.Constants;
 using DistroFlow.Infrastructure.Persistence;
@@ -26,7 +28,7 @@ public class IdentityService : IIdentityService
         _logger = logger;
     }
 
-    public Task<CreateUserResult> CreateUserAsync(
+    public Task<Result<Guid>> CreateUserAsync(
         Guid tenantId,
         string email,
         string password,
@@ -34,7 +36,7 @@ public class IdentityService : IIdentityService
         CancellationToken cancellationToken = default) =>
         CreateAsync(tenantId, email, password, [role]);
 
-    public Task<CreateUserResult> CreateInvitedUserAsync(
+    public Task<Result<Guid>> CreateInvitedUserAsync(
         Guid tenantId,
         string email,
         IReadOnlyCollection<string> roles,
@@ -45,15 +47,13 @@ public class IdentityService : IIdentityService
         Guid userId,
         CancellationToken cancellationToken = default)
     {
-        var user = await _userManager.FindByIdAsync(userId.ToString())
-            ?? throw new InvalidOperationException($"User {userId} not found.");
+        var user = await FindRequiredUserAsync(userId);
 
-        // Identity's password-reset token: signed with Data Protection, tied to the user's
-        // security stamp (so it stops working once the password is set) and time-limited.
+        // Tied to the security stamp, so it stops working once the password is set.
         return await _userManager.GeneratePasswordResetTokenAsync(user);
     }
 
-    public async Task<SetPasswordResult> SetInitialPasswordAsync(
+    public async Task<Result> SetInitialPasswordAsync(
         Guid userId,
         string token,
         string newPassword,
@@ -61,15 +61,9 @@ public class IdentityService : IIdentityService
     {
         var user = await _userManager.FindByIdAsync(userId.ToString());
 
-        // Same answer for every "this link can't be used" case.
         if (user is null || !user.IsActive || await _userManager.HasPasswordAsync(user))
-        {
-            return SetPasswordResult.Failure(SetPasswordError.InvalidLink);
-        }
+            return AuthErrors.InvalidSetPasswordLink;
 
-        // Verifies the token (signature, expiry, security stamp) and then the password policy.
-        // On success the security stamp changes, so this token, and any other outstanding
-        // invite link for this user, stops working.
         var result = await _userManager.ResetPasswordAsync(user, token, newPassword);
 
         if (!result.Succeeded)
@@ -77,22 +71,15 @@ public class IdentityService : IIdentityService
             var invalidToken = result.Errors.Any(e => e.Code == _userManager.ErrorDescriber.InvalidToken().Code);
 
             return invalidToken
-                ? SetPasswordResult.Failure(SetPasswordError.InvalidLink)
-                : SetPasswordResult.Failure(
-                    SetPasswordError.PasswordRejected,
-                    result.Errors.Select(e => e.Description).ToList());
+                ? AuthErrors.InvalidSetPasswordLink
+                : Error.Validation("NewPassword", result.Errors.Select(e => e.Description));
         }
 
-        // Using the emailed link proves the employee controls this inbox.
+        // The link was emailed, so using it proves the employee owns the inbox.
         user.EmailConfirmed = true;
-        var updated = await _userManager.UpdateAsync(user);
-        if (!updated.Succeeded)
-        {
-            throw new InvalidOperationException(
-                $"Could not confirm email for user {user.Id}: {string.Join("; ", updated.Errors.Select(e => e.Description))}");
-        }
+        EnsureSucceeded(await _userManager.UpdateAsync(user), "confirm email of", userId);
 
-        return SetPasswordResult.Success();
+        return Result.Success();
     }
 
     public async Task ReplaceRolesAsync(
@@ -100,44 +87,33 @@ public class IdentityService : IIdentityService
         IReadOnlyCollection<string> roles,
         CancellationToken cancellationToken = default)
     {
-        var user = await _userManager.FindByIdAsync(userId.ToString())
-            ?? throw new InvalidOperationException($"User {userId} not found.");
+        var user = await FindRequiredUserAsync(userId);
 
         var current = await _userManager.GetRolesAsync(user);
         var toRemove = current.Except(roles).ToList();
         var toAdd = roles.Except(current).ToList();
 
         if (toRemove.Count > 0)
-        {
             EnsureSucceeded(await _userManager.RemoveFromRolesAsync(user, toRemove), "remove roles from", userId);
-        }
 
         if (toAdd.Count > 0)
-        {
             EnsureSucceeded(await _userManager.AddToRolesAsync(user, toAdd), "add roles to", userId);
-        }
     }
 
-    public async Task<SetLoginActiveResult> SetLoginActiveAsync(
+    public async Task<Result> SetLoginActiveAsync(
         Guid userId,
         bool isActive,
         CancellationToken cancellationToken = default)
     {
-        var user = await _userManager.FindByIdAsync(userId.ToString())
-            ?? throw new InvalidOperationException($"User {userId} not found.");
+        var user = await FindRequiredUserAsync(userId);
 
         if (user.IsActive == isActive)
-        {
-            return SetLoginActiveResult.Succeeded;
-        }
+            return Result.Success();
 
         user.IsActive = isActive;
 
         if (!isActive)
-        {
-            // A new security stamp invalidates outstanding invite / set-password links.
-            await _userManager.UpdateSecurityStampAsync(user);
-        }
+            await _userManager.UpdateSecurityStampAsync(user); // invalidates outstanding invite links
 
         try
         {
@@ -145,15 +121,13 @@ public class IdentityService : IIdentityService
         }
         catch (DbUpdateException ex) when (IsActiveEmailViolation(ex))
         {
-            // Activating would give the email two active accounts; the database refuses.
-            _logger.LogWarning(
-                "Login {UserId} not reactivated: email already active on another account", userId);
+            _logger.LogWarning("Login {UserId} not reactivated: email already active on another account", userId);
 
             _dbContext.Entry(user).State = EntityState.Detached;
-            return SetLoginActiveResult.EmailInUse;
+            return AuthErrors.EmailInUse;
         }
 
-        return SetLoginActiveResult.Succeeded;
+        return Result.Success();
     }
 
     public async Task<int> CountActiveAdministratorsAsync(
@@ -162,7 +136,7 @@ public class IdentityService : IIdentityService
     {
         var administrator = _userManager.NormalizeName(EmployeeRoles.Administrator);
 
-        // Login accounts have no tenant query filter (see CLAUDE.md), so filter by tenant explicitly.
+        // Logins have no tenant query filter, so filter by tenant here.
         return await (
                 from userRole in _dbContext.UserRoles
                 join role in _dbContext.Roles on userRole.RoleId equals role.Id
@@ -174,126 +148,49 @@ public class IdentityService : IIdentityService
             .CountAsync(cancellationToken);
     }
 
-    /// <summary>Identity reports failures as results; for these calls a failure is a bug.</summary>
-    private static void EnsureSucceeded(IdentityResult result, string action, Guid userId)
-    {
-        if (!result.Succeeded)
-        {
-            throw new InvalidOperationException(
-                $"Could not {action} user {userId}: {string.Join("; ", result.Errors.Select(e => e.Description))}");
-        }
-    }
-
     public async Task<bool> HasPasswordAsync(
         Guid userId,
         CancellationToken cancellationToken = default)
     {
-        var user = await _userManager.FindByIdAsync(userId.ToString())
-            ?? throw new InvalidOperationException($"User {userId} not found.");
-
+        var user = await FindRequiredUserAsync(userId);
         return await _userManager.HasPasswordAsync(user);
     }
 
-    /// <param name="password">Null for an invited user, who sets it later via the emailed link.</param>
-    private async Task<CreateUserResult> CreateAsync(
-        Guid tenantId,
-        string email,
-        string? password,
-        IReadOnlyCollection<string> roles)
-    {
-        var user = new ApplicationUser
-        {
-            TenantId = tenantId,
-            Email = email.Trim()
-        };
-
-        // Email is the login; UserName is internal. Using the id keeps Identity's
-        // global UserName uniqueness from blocking email reuse across tenants.
-        user.UserName = user.Id.ToString();
-
-        IdentityResult created;
-        try
-        {
-            created = password is null
-                ? await _userManager.CreateAsync(user)
-                : await _userManager.CreateAsync(user, password);
-        }
-        catch (DbUpdateException ex) when (IsActiveEmailViolation(ex))
-        {
-            // The database is the source of truth for "one active account per email",
-            // so this also covers two registrations racing with the same email.
-            // Email is not logged (personal data).
-            _logger.LogWarning(
-                "Login creation rejected for tenant {TenantId}: email already active on another account",
-                tenantId);
-
-            // The failed insert is still tracked; detach it so a later SaveChanges
-            // on this request's DbContext does not retry it.
-            _dbContext.Entry(user).State = EntityState.Detached;
-
-            return CreateUserResult.Failure(
-                CreateUserError.EmailInUse,
-                ["This email can't be used right now."]);
-        }
-
-        if (!created.Succeeded)
-        {
-            return CreateUserResult.Failure(
-                CreateUserError.ValidationFailed,
-                created.Errors.Select(e => e.Description).ToList());
-        }
-
-        var assigned = await _userManager.AddToRolesAsync(user, roles);
-        if (!assigned.Succeeded)
-        {
-            // Roles are validated at the API boundary and seeded by migration;
-            // failing here is a bug, not user error.
-            throw new InvalidOperationException(
-                $"Could not assign roles '{string.Join(", ", roles)}': {string.Join("; ", assigned.Errors.Select(e => e.Description))}");
-        }
-
-        return CreateUserResult.Success(user.Id);
-    }
-
-    public async Task<CredentialCheckResult> CheckCredentialsAsync(
+    public async Task<Result<VerifiedLogin>> CheckCredentialsAsync(
         string email,
         string password,
         CancellationToken cancellationToken = default)
     {
         var normalizedEmail = _userManager.NormalizeEmail(email.Trim());
 
-        // The partial unique index guarantees at most one active account per email,
-        // so login needs no "which distributor?" input.
+        // The partial unique index allows at most one active account per email.
         var user = await _userManager.Users.SingleOrDefaultAsync(
             u => u.NormalizedEmail == normalizedEmail && u.IsActive,
             cancellationToken);
 
         if (user is null)
         {
-            // Hash anyway so "unknown email" takes about as long as "wrong password";
-            // otherwise response time reveals which emails have accounts.
+            // Hash anyway so an unknown email takes as long as a wrong password.
             _userManager.PasswordHasher.HashPassword(new ApplicationUser(), password);
-            return CredentialCheckResult.Failure(CredentialCheckError.InvalidCredentials);
+            return AuthErrors.InvalidCredentials;
         }
 
-        // Checked before the password so a locked account cannot keep being brute-forced.
         if (await _userManager.IsLockedOutAsync(user))
         {
             _logger.LogWarning("Login rejected for locked-out user {UserId}", user.Id);
-            return CredentialCheckResult.Failure(CredentialCheckError.LockedOut);
+            return AuthErrors.InvalidCredentials;
         }
 
         if (!await _userManager.CheckPasswordAsync(user, password))
         {
-            // Increments the failed count and locks the account once it reaches the limit.
             await _userManager.AccessFailedAsync(user);
-            return CredentialCheckResult.Failure(CredentialCheckError.InvalidCredentials);
+            return AuthErrors.InvalidCredentials;
         }
 
         await _userManager.ResetAccessFailedCountAsync(user);
 
         var roles = await _userManager.GetRolesAsync(user);
-        return CredentialCheckResult.Success(user.Id, user.TenantId, roles.ToList());
+        return new VerifiedLogin(user.Id, user.TenantId, roles.ToList());
     }
 
     public async Task<IReadOnlyDictionary<Guid, LoginInfo>> GetLoginInfoAsync(
@@ -301,11 +198,8 @@ public class IdentityService : IIdentityService
         CancellationToken cancellationToken = default)
     {
         if (userIds.Count == 0)
-        {
             return new Dictionary<Guid, LoginInfo>();
-        }
 
-        // Two queries in total, however many employees: emails, then all their role names.
         var emails = await _dbContext.Users
             .AsNoTracking()
             .Where(u => userIds.Contains(u.Id))
@@ -326,6 +220,60 @@ public class IdentityService : IIdentityService
         return emails.ToDictionary(
             u => u.Id,
             u => new LoginInfo(u.Email, rolesByUser.GetValueOrDefault(u.Id, [])));
+    }
+
+    private async Task<Result<Guid>> CreateAsync(
+        Guid tenantId,
+        string email,
+        string? password,
+        IReadOnlyCollection<string> roles)
+    {
+        var user = new ApplicationUser
+        {
+            TenantId = tenantId,
+            Email = email.Trim()
+        };
+
+        // Identity requires a globally unique UserName; using the id lets the same email
+        // exist in several tenants (only one of them active).
+        user.UserName = user.Id.ToString();
+
+        IdentityResult created;
+        try
+        {
+            created = password is null
+                ? await _userManager.CreateAsync(user)
+                : await _userManager.CreateAsync(user, password);
+        }
+        catch (DbUpdateException ex) when (IsActiveEmailViolation(ex))
+        {
+            _logger.LogWarning("Login creation rejected for tenant {TenantId}: email already active", tenantId);
+
+            // Otherwise the failed insert stays tracked and a later SaveChanges retries it.
+            _dbContext.Entry(user).State = EntityState.Detached;
+            return AuthErrors.EmailInUse;
+        }
+
+        if (!created.Succeeded)
+            return Error.Validation("Password", created.Errors.Select(e => e.Description));
+
+        EnsureSucceeded(await _userManager.AddToRolesAsync(user, roles), "assign roles to", user.Id);
+
+        return user.Id;
+    }
+
+    private async Task<ApplicationUser> FindRequiredUserAsync(Guid userId) =>
+        await _userManager.FindByIdAsync(userId.ToString())
+        ?? throw new InvalidOperationException($"User {userId} not found.");
+
+    // Identity reports failures as results; for these calls a failure is a bug.
+    private static void EnsureSucceeded(IdentityResult result, string action, Guid userId)
+    {
+        if (!result.Succeeded)
+        {
+            throw new InvalidOperationException(
+                $"Could not {action} user {userId}: {string.Join("; ", result.Errors.Select(e => e.Description))}");
+        }
     }
 
     private static bool IsActiveEmailViolation(DbUpdateException ex) =>
