@@ -201,6 +201,71 @@ namespace DistroFlow.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("DistroFlow.Domain.Entities.Retailer", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Address")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("CreditLimit")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("PaymentTermsDays")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Phone")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("PriceListId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PriceListId");
+
+                    b.HasIndex("TenantId", "Code")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "Name");
+
+                    b.ToTable("Retailers", t =>
+                        {
+                            t.HasCheckConstraint("CK_Retailers_CreditLimit", "\"CreditLimit\" >= 0");
+
+                            t.HasCheckConstraint("CK_Retailers_PaymentTermsDays", "\"PaymentTermsDays\" BETWEEN 0 AND 365");
+                        });
+                });
+
             modelBuilder.Entity("DistroFlow.Domain.Entities.Tenant", b =>
                 {
                     b.Property<Guid>("Id")
@@ -547,6 +612,21 @@ namespace DistroFlow.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("DistroFlow.Domain.Entities.Product", b =>
                 {
+                    b.HasOne("DistroFlow.Domain.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("DistroFlow.Domain.Entities.Retailer", b =>
+                {
+                    b.HasOne("DistroFlow.Domain.Entities.PriceList", null)
+                        .WithMany()
+                        .HasForeignKey("PriceListId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("DistroFlow.Domain.Entities.Tenant", null)
                         .WithMany()
                         .HasForeignKey("TenantId")

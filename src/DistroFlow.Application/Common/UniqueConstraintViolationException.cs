@@ -16,4 +16,6 @@ public static class ConstraintNames
     public const string PriceListNamePerTenant = "IX_PriceLists_TenantId_Name";
 
     public const string PriceListItemPerProduct = "IX_PriceListItems_PriceListId_ProductId";
+
+    public const string RetailerCodePerTenant = "IX_Retailers_TenantId_Code";
 }
