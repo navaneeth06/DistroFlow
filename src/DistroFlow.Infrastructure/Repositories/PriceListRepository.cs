@@ -35,6 +35,14 @@ public class PriceListRepository : IPriceListRepository
     public Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken = default) =>
         _dbContext.PriceLists.AnyAsync(p => p.Id == id, cancellationToken);
 
+    public Task<Dictionary<Guid, decimal>> GetPricesAsync(
+        Guid priceListId,
+        IReadOnlyCollection<Guid> productIds,
+        CancellationToken cancellationToken = default) =>
+        _dbContext.PriceListItems
+            .Where(i => i.PriceListId == priceListId && productIds.Contains(i.ProductId))
+            .ToDictionaryAsync(i => i.ProductId, i => i.Price, cancellationToken);
+
     public Task<PriceList?> GetDetailsAsync(Guid id, CancellationToken cancellationToken = default) =>
         _dbContext.PriceLists
             .AsNoTracking()

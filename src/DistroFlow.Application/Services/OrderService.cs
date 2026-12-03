@@ -1,0 +1,140 @@
+using DistroFlow.Application.Common;
+using DistroFlow.Application.DTOs.Common;
+using DistroFlow.Application.DTOs.Orders;
+using DistroFlow.Application.Errors;
+using DistroFlow.Application.Interfaces.Identity;
+using DistroFlow.Application.Interfaces.Persistence;
+using DistroFlow.Application.Interfaces.Repositories;
+using DistroFlow.Application.Interfaces.Services;
+using DistroFlow.Domain.Entities;
+using DistroFlow.Domain.Pricing;
+
+namespace DistroFlow.Application.Services;
+
+public class OrderService : IOrderService
+{
+    private readonly IOrderRepository _orderRepository;
+    private readonly IRetailerRepository _retailerRepository;
+    private readonly IProductRepository _productRepository;
+    private readonly IPriceListRepository _priceListRepository;
+    private readonly ISchemeRepository _schemeRepository;
+    private readonly IUnitOfWork _unitOfWork;
+    private readonly ICurrentTenant _currentTenant;
+
+    public OrderService(
+        IOrderRepository orderRepository,
+        IRetailerRepository retailerRepository,
+        IProductRepository productRepository,
+        IPriceListRepository priceListRepository,
+        ISchemeRepository schemeRepository,
+        IUnitOfWork unitOfWork,
+        ICurrentTenant currentTenant)
+    {
+        _orderRepository = orderRepository;
+        _retailerRepository = retailerRepository;
+        _productRepository = productRepository;
+        _priceListRepository = priceListRepository;
+        _schemeRepository = schemeRepository;
+        _unitOfWork = unitOfWork;
+        _currentTenant = currentTenant;
+    }
+
+    public async Task<PagedResult<OrderResponse>> ListAsync(
+        PageRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var orders = await _orderRepository.ListAsync(request.Page, request.PageSize, cancellationToken);
+        return orders.Map(MapToResponse);
+    }
+
+    public async Task<Result<OrderDetailsResponse>> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var order = await _orderRepository.GetByIdReadOnlyAsync(id, cancellationToken);
+        if (order is null)
+            return OrderErrors.NotFound;
+
+        return MapToDetails(order);
+    }
+
+    public async Task<Result<OrderDetailsResponse>> PlaceAsync(
+        PlaceOrderRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        // All lookups are tenant-filtered, so another distributor's retailer or product is "not found".
+        var retailer = await _retailerRepository.GetByIdReadOnlyAsync(request.RetailerId!.Value, cancellationToken);
+        if (retailer is null)
+            return OrderErrors.RetailerNotFound;
+
+        var now = DateTime.UtcNow;
+        var productIds = request.Lines.Select(l => l.ProductId!.Value).ToList();
+
+        var products = (await _productRepository.GetByIdsReadOnlyAsync(productIds, cancellationToken))
+            .ToDictionary(p => p.Id);
+        var prices = await _priceListRepository.GetPricesAsync(retailer.PriceListId, productIds, cancellationToken);
+        var schemes = await _schemeRepository.ListValidForProductsAsync(productIds, now, cancellationToken);
+
+        var order = new Order
+        {
+            TenantId = _currentTenant.RequireTenantId(),
+            RetailerId = retailer.Id,
+            PlacedAtUtc = now
+        };
+
+        for (var i = 0; i < request.Lines.Count; i++)
+        {
+            var line = request.Lines[i];
+
+            if (!products.TryGetValue(line.ProductId!.Value, out var product) || !product.IsActive)
+                return OrderErrors.ProductUnavailable(i);
+
+            if (!prices.TryGetValue(product.Id, out var unitPrice))
+                return OrderErrors.ProductNotOnPriceList(i);
+
+            var benefit = SchemeCalculator.BestBenefit(schemes, product.Id, line.Quantity, unitPrice, now);
+            order.AddLine(product, line.Quantity, unitPrice, benefit);
+        }
+
+        _orderRepository.Add(order);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return MapToDetails(order);
+    }
+
+    private static OrderResponse MapToResponse(Order order) => new()
+    {
+        Id = order.Id,
+        RetailerId = order.RetailerId,
+        Status = order.Status.ToString(),
+        Subtotal = order.Subtotal,
+        DiscountTotal = order.DiscountTotal,
+        Total = order.Total,
+        PlacedAtUtc = order.PlacedAtUtc
+    };
+
+    private static OrderDetailsResponse MapToDetails(Order order) => new()
+    {
+        Id = order.Id,
+        RetailerId = order.RetailerId,
+        Status = order.Status.ToString(),
+        Subtotal = order.Subtotal,
+        DiscountTotal = order.DiscountTotal,
+        Total = order.Total,
+        PlacedAtUtc = order.PlacedAtUtc,
+        Lines = order.Lines
+            .OrderBy(l => l.ProductName)
+            .Select(l => new OrderLineResponse
+            {
+                ProductId = l.ProductId,
+                Sku = l.Sku,
+                ProductName = l.ProductName,
+                Unit = l.Unit,
+                Quantity = l.Quantity,
+                FreeQuantity = l.FreeQuantity,
+                UnitPrice = l.UnitPrice,
+                DiscountAmount = l.DiscountAmount,
+                LineTotal = l.LineTotal,
+                SchemeId = l.SchemeId
+            })
+            .ToList()
+    };
+}

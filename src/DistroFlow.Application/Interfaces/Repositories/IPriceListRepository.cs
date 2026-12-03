@@ -14,6 +14,12 @@ public interface IPriceListRepository
 
     Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken = default);
 
+    // Product id -> price, for the given products that are on the list.
+    Task<Dictionary<Guid, decimal>> GetPricesAsync(
+        Guid priceListId,
+        IReadOnlyCollection<Guid> productIds,
+        CancellationToken cancellationToken = default);
+
     // With items and their products, for display.
     Task<PriceList?> GetDetailsAsync(Guid id, CancellationToken cancellationToken = default);
 }
