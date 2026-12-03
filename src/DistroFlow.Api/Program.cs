@@ -17,6 +17,7 @@ builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddJwtAuthentication();
 builder.Services.AddCurrentTenant();
 builder.Services.AddFrontendLinks(builder.Configuration);
+builder.Services.AddAuthRateLimiting(builder.Configuration);
 
 var app = builder.Build();
 
@@ -34,6 +35,8 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+
+app.UseRateLimiter();
 
 app.UseAuthentication();
 app.UseAuthorization();
