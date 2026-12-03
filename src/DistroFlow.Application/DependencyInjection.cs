@@ -14,6 +14,7 @@ public static class DependencyInjection
         services.AddScoped<IProductService, ProductService>();
         services.AddScoped<IPriceListService, PriceListService>();
         services.AddScoped<IRetailerService, RetailerService>();
+        services.AddScoped<ISchemeService, SchemeService>();
 
         return services;
     }
