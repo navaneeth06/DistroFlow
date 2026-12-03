@@ -18,6 +18,7 @@ public class OrderService : IOrderService
     private readonly IProductRepository _productRepository;
     private readonly IPriceListRepository _priceListRepository;
     private readonly ISchemeRepository _schemeRepository;
+    private readonly ITenantRepository _tenantRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICurrentTenant _currentTenant;
 
@@ -27,6 +28,7 @@ public class OrderService : IOrderService
         IProductRepository productRepository,
         IPriceListRepository priceListRepository,
         ISchemeRepository schemeRepository,
+        ITenantRepository tenantRepository,
         IUnitOfWork unitOfWork,
         ICurrentTenant currentTenant)
     {
@@ -35,6 +37,7 @@ public class OrderService : IOrderService
         _productRepository = productRepository;
         _priceListRepository = priceListRepository;
         _schemeRepository = schemeRepository;
+        _tenantRepository = tenantRepository;
         _unitOfWork = unitOfWork;
         _currentTenant = currentTenant;
     }
@@ -104,6 +107,9 @@ public class OrderService : IOrderService
         if (outstanding + order.Total > retailer.CreditLimit)
             return OrderErrors.CreditLimitExceeded(retailer.CreditLimit - outstanding, order.Total);
 
+        // Taken last: it locks the tenant row, so keep that lock as short as possible.
+        order.Number = await _tenantRepository.NextOrderNumberAsync(tenantId, cancellationToken);
+
         _orderRepository.Add(order);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -114,6 +120,7 @@ public class OrderService : IOrderService
     private static OrderResponse MapToResponse(Order order) => new()
     {
         Id = order.Id,
+        OrderNumber = order.OrderNumber,
         RetailerId = order.RetailerId,
         Status = order.Status.ToString(),
         Subtotal = order.Subtotal,
@@ -125,6 +132,7 @@ public class OrderService : IOrderService
     private static OrderDetailsResponse MapToDetails(Order order) => new()
     {
         Id = order.Id,
+        OrderNumber = order.OrderNumber,
         RetailerId = order.RetailerId,
         Status = order.Status.ToString(),
         Subtotal = order.Subtotal,

@@ -12,6 +12,11 @@ public class Order
 
     public Guid RetailerId { get; set; }
 
+    // 1, 2, 3 ... per distributor, with no gaps.
+    public int Number { get; set; }
+
+    public string OrderNumber => $"ORD-{Number:D6}";
+
     public OrderStatus Status { get; private set; } = OrderStatus.Placed;
 
     // Before scheme discounts.

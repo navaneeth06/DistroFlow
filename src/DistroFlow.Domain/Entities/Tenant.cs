@@ -20,6 +20,9 @@ public class Tenant
 
     public bool IsActive { get; set; } = true;
 
+    // Only changed by the database, when an order takes the next number.
+    public int LastOrderNumber { get; private set; }
+
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 
     public DateTime? UpdatedAtUtc { get; set; }

@@ -183,6 +183,41 @@ public class OrdersControllerTests : IClassFixture<ApiIntegrationTestFactory>
     }
 
     [Fact]
+    public async Task Orders_are_numbered_per_distributor_without_gaps()
+    {
+        var a = await SetUpShopAsync();
+        var b = await SetUpShopAsync();
+
+        var first = await PlaceAsync(a, a.Retailer, a.Soap, 1);
+        var rejected = await AsAdmin(a).PostAsJsonAsync(OrdersUrl, Order(a.Retailer, Guid.NewGuid(), 1));
+        var second = await PlaceAsync(a, a.Retailer, a.Soap, 1);
+        var otherDistributor = await PlaceAsync(b, b.Retailer, b.Soap, 1);
+
+        Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+        Assert.Equal("ORD-000001", first.GetProperty("orderNumber").GetString());
+        Assert.Equal("ORD-000002", second.GetProperty("orderNumber").GetString());
+        Assert.Equal("ORD-000001", otherDistributor.GetProperty("orderNumber").GetString());
+    }
+
+    [Fact]
+    public async Task Concurrent_orders_get_unique_consecutive_numbers()
+    {
+        var shop = await SetUpShopAsync();
+        var other = await CreateRetailerAsync(shop, "RET-002", shop.PriceList);
+
+        // Two retailers, so the orders aren't already queued by the retailer lock.
+        var responses = await Task.WhenAll(Enumerable.Range(0, 10).Select(i =>
+            AsAdmin(shop).PostAsJsonAsync(OrdersUrl, Order(i % 2 == 0 ? shop.Retailer : other, shop.Soap, 1))));
+
+        Assert.All(responses, r => Assert.Equal(HttpStatusCode.Created, r.StatusCode));
+        var numbers = new List<string?>();
+        foreach (var response in responses)
+            numbers.Add((await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("orderNumber").GetString());
+
+        Assert.Equal(Enumerable.Range(1, 10).Select(n => $"ORD-{n:D6}"), numbers.Order());
+    }
+
+    [Fact]
     public async Task Orders_require_login()
     {
         var response = await _anonymous.GetAsync(OrdersUrl);

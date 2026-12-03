@@ -10,6 +10,8 @@ public class OrderConfiguration : IEntityTypeConfiguration<Order>
     {
         builder.HasKey(o => o.Id);
 
+        builder.Ignore(o => o.OrderNumber);
+
         builder.Property(o => o.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(o => o.Subtotal).HasPrecision(18, 2);
         builder.Property(o => o.DiscountTotal).HasPrecision(18, 2);
@@ -31,6 +33,7 @@ public class OrderConfiguration : IEntityTypeConfiguration<Order>
             .OnDelete(DeleteBehavior.Cascade);
 
         // Newest-first order list, and summing a retailer's open orders for the credit check.
+        builder.HasIndex(o => new { o.TenantId, o.Number }).IsUnique();
         builder.HasIndex(o => new { o.TenantId, o.PlacedAtUtc });
         builder.HasIndex(o => new { o.RetailerId, o.Status });
 
