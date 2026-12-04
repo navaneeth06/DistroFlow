@@ -204,3 +204,17 @@ button.link {
 .muted {
   color: var(--muted);
 }
+
+.login {
+  display: flex;
+  justify-content: center;
+  padding-top: 12vh;
+}
+
+.login form {
+  width: 340px;
+}
+
+.login button {
+  width: 100%;
+}

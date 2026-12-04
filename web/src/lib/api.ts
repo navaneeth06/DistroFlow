@@ -1,3 +1,5 @@
+import { clearSession, loadSession } from '../auth/session'
+
 type ProblemDetails = {
   title?: string
   detail?: string
@@ -35,11 +37,20 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   const headers: Record<string, string> = { ...options.headers }
   if (options.body !== undefined) headers['Content-Type'] = 'application/json'
 
+  const session = loadSession()
+  if (session) headers['Authorization'] = `Bearer ${session.token}`
+
   const response = await fetch(`/api/v1${path}`, {
     method: options.method ?? 'GET',
     headers,
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
   })
+
+  // A rejected token means the session is over, so send the user back to sign in.
+  if (response.status === 401 && session) {
+    clearSession()
+    window.location.assign('/login')
+  }
 
   if (!response.ok) {
     const problem = await response.json().catch(() => null)

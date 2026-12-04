@@ -1,12 +1,27 @@
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
+import { AuthProvider } from './auth/AuthProvider'
+import { RequireAuth } from './auth/RequireAuth'
+import Layout from './components/Layout'
+import LoginPage from './pages/LoginPage'
+
 export default function App() {
   return (
-    <>
-      <header className="topbar">
-        <span className="brand">DistroFlow</span>
-      </header>
-      <main className="page">
-        <p className="muted">Nothing here yet.</p>
-      </main>
-    </>
+    <BrowserRouter>
+      <AuthProvider>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route
+            element={
+              <RequireAuth>
+                <Layout />
+              </RequireAuth>
+            }
+          >
+            <Route index element={<p className="muted">Signed in.</p>} />
+          </Route>
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </AuthProvider>
+    </BrowserRouter>
   )
 }
