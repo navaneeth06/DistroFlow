@@ -114,6 +114,17 @@ public class ShopOrderTests : IClassFixture<ApiIntegrationTestFactory>
         Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
     }
 
+    [Fact]
+    public async Task A_retailer_cannot_see_another_retailers_prices_through_the_staff_catalogue()
+    {
+        var shop = await SetUpAsync();
+        var other = await CreateRetailerAsync(shop, "RET-002");
+
+        var response = await AsRetailer(shop).GetAsync($"/api/v1/retailers/{other}/catalogue");
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
     // Soap Rs 32 and Oil Rs 150 on a Retail price list; one retailer on it with a session token.
     private sealed record Shop(
         RegisteredDistributor Admin, Guid Soap, Guid Oil, Guid PriceList, Guid Retailer, string RetailerToken);

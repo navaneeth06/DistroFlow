@@ -60,6 +60,7 @@ public class ShopService : IShopService
         {
             AccessToken = token.Token,
             ExpiresAtUtc = token.ExpiresAtUtc,
+            RetailerId = retailer.Id,
             RetailerName = retailer.Name,
             DistributorName = tenant.Name
         };

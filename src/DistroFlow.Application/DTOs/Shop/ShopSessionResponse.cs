@@ -8,6 +8,8 @@ public class ShopSessionResponse
 
     public DateTime ExpiresAtUtc { get; set; }
 
+    public Guid RetailerId { get; set; }
+
     public string RetailerName { get; set; } = string.Empty;
 
     public string DistributorName { get; set; } = string.Empty;

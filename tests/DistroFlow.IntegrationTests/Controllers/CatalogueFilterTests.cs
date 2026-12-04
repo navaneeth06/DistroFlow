@@ -84,6 +84,45 @@ public class CatalogueFilterTests : IClassFixture<ApiIntegrationTestFactory>
     }
 
     [Fact]
+    public async Task Staff_see_a_retailers_catalogue_with_the_same_prices_and_filters()
+    {
+        var admin = await SetUpCatalogueAsync();
+        var client = Client(admin);
+        var soap = await CreateProductAsync(admin, "DOVE-SOAP", "Dove", "Soap");
+        var shampoo = await CreateProductAsync(admin, "DOVE-SHAMPOO", "Dove", "Shampoo");
+        var priceList = await PostForIdAsync(client, "/api/v1/price-lists", new { name = "Retail" });
+        await client.PutAsJsonAsync($"/api/v1/price-lists/{priceList}/items/{soap}", new { price = 40m });
+        await client.PutAsJsonAsync($"/api/v1/price-lists/{priceList}/items/{shampoo}", new { price = 120m });
+        var retailer = await CreateRetailerAsync(client, priceList);
+        var sales = TestAuth.CreateClientWithToken(
+            _factory, TestAuth.IssueToken(_factory, admin.TenantId, EmployeeRoles.SalesStaff));
+
+        var products = await sales.GetFromJsonAsync<JsonElement>(
+            $"/api/v1/retailers/{retailer}/catalogue?category=Soap");
+        var facets = await sales.GetFromJsonAsync<JsonElement>($"/api/v1/retailers/{retailer}/catalogue/facets");
+
+        var item = Assert.Single(products.GetProperty("items").EnumerateArray());
+        Assert.Equal("DOVE-SOAP", item.GetProperty("sku").GetString());
+        Assert.Equal(40m, item.GetProperty("price").GetDecimal());
+        Assert.Equal(["Dove:2"], Counts(facets, "brands"));
+    }
+
+    [Fact]
+    public async Task Cannot_browse_another_distributors_retailer_catalogue()
+    {
+        var a = await TestAuth.RegisterAndLoginAsync(_anonymous);
+        var b = await TestAuth.RegisterAndLoginAsync(_anonymous);
+        var priceListOfB = await PostForIdAsync(Client(b), "/api/v1/price-lists", new { name = "Retail" });
+        var retailerOfB = await CreateRetailerAsync(Client(b), priceListOfB);
+
+        var list = await Client(a).GetAsync($"/api/v1/retailers/{retailerOfB}/catalogue");
+        var facets = await Client(a).GetAsync($"/api/v1/retailers/{retailerOfB}/catalogue/facets");
+
+        Assert.Equal(HttpStatusCode.NotFound, list.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, facets.StatusCode);
+    }
+
+    [Fact]
     public async Task Brand_filter_longer_than_100_characters_returns_400()
     {
         var admin = await TestAuth.RegisterAndLoginAsync(_anonymous);
@@ -103,10 +142,13 @@ public class CatalogueFilterTests : IClassFixture<ApiIntegrationTestFactory>
         return admin;
     }
 
+    private static Task<Guid> CreateRetailerAsync(HttpClient admin, Guid priceList) =>
+        PostForIdAsync(admin, "/api/v1/retailers",
+            new { code = "RET-1", name = "Shop", phone = "+919876543210", priceListId = priceList });
+
     private async Task<HttpClient> ShopClientAsync(HttpClient admin, Guid priceList)
     {
-        var retailer = await PostForIdAsync(admin, "/api/v1/retailers",
-            new { code = "RET-1", name = "Shop", phone = "+919876543210", priceListId = priceList });
+        var retailer = await CreateRetailerAsync(admin, priceList);
         var link = await admin.PostAsync($"/api/v1/retailers/{retailer}/order-link", null);
         var linkToken = (await link.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("url").GetString()!.Split('/').Last();
         var session = await _anonymous.PostAsJsonAsync("/api/v1/shop/session", new { token = linkToken });
