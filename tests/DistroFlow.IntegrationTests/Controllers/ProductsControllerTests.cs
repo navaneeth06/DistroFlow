@@ -29,7 +29,9 @@ public class ProductsControllerTests : IClassFixture<ApiIntegrationTestFactory>
             sku = "soap-100g",
             name = "  Lux Soap 100g ",
             description = "",
-            unit = ProductUnits.Piece
+            unit = ProductUnits.Piece,
+            brand = "",
+            category = "  Personal care "
         });
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
@@ -38,6 +40,8 @@ public class ProductsControllerTests : IClassFixture<ApiIntegrationTestFactory>
         Assert.Equal("Lux Soap 100g", product.GetProperty("name").GetString());
         Assert.Equal(JsonValueKind.Null, product.GetProperty("description").ValueKind);
         Assert.Equal("PCS", product.GetProperty("unit").GetString());
+        Assert.Equal(JsonValueKind.Null, product.GetProperty("brand").ValueKind);
+        Assert.Equal("Personal care", product.GetProperty("category").GetString());
         Assert.True(product.GetProperty("isActive").GetBoolean());
     }
 
@@ -127,6 +131,22 @@ public class ProductsControllerTests : IClassFixture<ApiIntegrationTestFactory>
         var admin = await TestAuth.RegisterAndLoginAsync(_anonymous);
 
         var response = await AsAdmin(admin).PostAsJsonAsync(ProductsUrl, new { sku, name, unit });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Brand_longer_than_100_characters_returns_400()
+    {
+        var admin = await TestAuth.RegisterAndLoginAsync(_anonymous);
+
+        var response = await AsAdmin(admin).PostAsJsonAsync(ProductsUrl, new
+        {
+            sku = "SOAP-1",
+            name = "Soap",
+            unit = ProductUnits.Piece,
+            brand = new string('a', 101)
+        });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }

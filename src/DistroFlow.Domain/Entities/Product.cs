@@ -15,6 +15,10 @@ public class Product
 
     public string Unit { get; set; } = string.Empty;
 
+    public string? Brand { get; set; }
+
+    public string? Category { get; set; }
+
     // Inactive products stay in history but can't be ordered.
     public bool IsActive { get; private set; } = true;
 

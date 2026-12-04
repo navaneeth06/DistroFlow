@@ -12,6 +12,10 @@ public class ProductResponse
 
     public string Unit { get; set; } = string.Empty;
 
+    public string? Brand { get; set; }
+
+    public string? Category { get; set; }
+
     public bool IsActive { get; set; }
 
     public DateTime CreatedAtUtc { get; set; }

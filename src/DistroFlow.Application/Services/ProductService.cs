@@ -98,6 +98,8 @@ public class ProductService : IProductService
         product.Name = request.Name.Trim();
         product.Description = request.Description.NullIfBlank();
         product.Unit = request.Unit;
+        product.Brand = request.Brand.NullIfBlank();
+        product.Category = request.Category.NullIfBlank();
     }
 
     private async Task<Result<ProductResponse>> SaveAsync(Product product, CancellationToken cancellationToken)
@@ -122,6 +124,8 @@ public class ProductService : IProductService
         Name = product.Name,
         Description = product.Description,
         Unit = product.Unit,
+        Brand = product.Brand,
+        Category = product.Category,
         IsActive = product.IsActive,
         CreatedAtUtc = product.CreatedAtUtc,
         UpdatedAtUtc = product.UpdatedAtUtc

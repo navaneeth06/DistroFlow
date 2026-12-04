@@ -275,6 +275,14 @@ namespace DistroFlow.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Brand")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Category")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -313,6 +321,10 @@ namespace DistroFlow.Infrastructure.Persistence.Migrations
 
                     NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Name", "Sku"), "gin");
                     NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("Name", "Sku"), new[] { "gin_trgm_ops", "gin_trgm_ops" });
+
+                    b.HasIndex("TenantId", "Brand");
+
+                    b.HasIndex("TenantId", "Category");
 
                     b.HasIndex("TenantId", "Name");
 
