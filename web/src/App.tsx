@@ -16,6 +16,7 @@ import ProductsPage from './pages/ProductsPage'
 import RetailerFormPage from './pages/RetailerFormPage'
 import RetailerPage from './pages/RetailerPage'
 import RetailersPage from './pages/RetailersPage'
+import SetPasswordPage from './pages/SetPasswordPage'
 import ShopPage from './pages/ShopPage'
 
 export default function App() {
@@ -24,6 +25,7 @@ export default function App() {
       <AuthProvider>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/set-password" element={<SetPasswordPage />} />
           <Route path="/order/:token" element={<ShopPage />} />
           <Route
             element={

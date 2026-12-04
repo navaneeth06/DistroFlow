@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
+import AuthLayout from '../components/AuthLayout'
 import { errorMessage } from '../lib/api'
 
 export default function LoginPage() {
@@ -30,36 +31,24 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="login">
-      <section className="login-form">
-        <img className="logo" src="/logo.png" alt="DistroFlow" />
-        <form onSubmit={handleSubmit}>
-          <h1>Sign in</h1>
-          <p className="muted">Use your work email.</p>
-          <label>
-            <span>Email</span>
-            <input type="email" value={email} onChange={e => setEmail(e.target.value)} required autoFocus />
-          </label>
-          <label>
-            <span>Password</span>
-            <input type="password" value={password} onChange={e => setPassword(e.target.value)} required />
-          </label>
-          {error && <p className="error">{error}</p>}
-          <button type="submit" disabled={submitting}>
-            {submitting ? 'Signing in…' : 'Sign in'}
-          </button>
-        </form>
-        <p className="muted small">Ordering as a shop? Open the link your distributor sent you.</p>
-      </section>
-
-      <aside className="login-side">
-        <p className="headline">Take orders from every retailer, without the phone calls.</p>
-        <ul>
-          <li>Prices and schemes set per retailer</li>
-          <li>Credit limit checked on every order</li>
-          <li>A private ordering link for each shop</li>
-        </ul>
-      </aside>
-    </main>
+    <AuthLayout>
+      <form onSubmit={handleSubmit}>
+        <h1>Sign in</h1>
+        <p className="muted">Use your work email.</p>
+        <label>
+          <span>Email</span>
+          <input type="email" value={email} onChange={e => setEmail(e.target.value)} required autoFocus />
+        </label>
+        <label>
+          <span>Password</span>
+          <input type="password" value={password} onChange={e => setPassword(e.target.value)} required />
+        </label>
+        {error && <p className="error">{error}</p>}
+        <button type="submit" disabled={submitting}>
+          {submitting ? 'Signing in…' : 'Sign in'}
+        </button>
+      </form>
+      <p className="muted small">Ordering as a shop? Open the link your distributor sent you.</p>
+    </AuthLayout>
   )
 }
