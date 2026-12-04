@@ -1,7 +1,7 @@
 type Props = {
   name: string
   imageUrl: string | null
-  size?: 'sm' | 'lg'
+  size?: 'sm' | 'md' | 'lg'
 }
 
 // Empty alt: the product name is always shown next to it.

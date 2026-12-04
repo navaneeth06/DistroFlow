@@ -178,6 +178,12 @@ input.search {
   font-size: 14px;
 }
 
+.thumb-md {
+  width: 64px;
+  height: 64px;
+  font-size: 24px;
+}
+
 .thumb-lg {
   width: 120px;
   height: 120px;
@@ -712,7 +718,6 @@ a.code-link {
 
 .shop {
   min-height: 100vh;
-  padding-bottom: 96px;
 }
 
 .shop-header {
@@ -760,38 +765,115 @@ a.code-link {
   margin: 4px 0 8px;
 }
 
-.shop-list {
+/* Catalogue and cart (shop and Place order) */
+
+.catalogue {
+  padding-bottom: 88px;
+}
+
+.catalogue-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.facet {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Only the chips scroll sideways on a phone; the label stays put. */
+.facet-chips {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.facet-label {
+  flex-shrink: 0;
+  min-width: 68px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.chip {
+  flex-shrink: 0;
+  padding: 5px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.chip:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.chip[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.chip-count {
+  margin-left: 2px;
+  opacity: 0.7;
+  font-size: 12px;
+}
+
+.catalogue-list,
+.cart-lines {
   list-style: none;
   margin: 0;
   padding: 0;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
 }
 
-.shop-item {
+.catalogue-item,
+.cart-line {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 14px;
   padding: 14px 16px;
 }
 
-.shop-item + .shop-item {
+.catalogue-item + .catalogue-item,
+.cart-line + .cart-line {
   border-top: 1px solid var(--border);
 }
 
-.shop-item-info {
+.catalogue-item-info,
+.cart-line-info {
   flex: 1;
   min-width: 0;
 }
 
-.shop-item-name {
+.catalogue-item-name {
   font-weight: 500;
 }
 
-.shop-item-meta {
+.catalogue-item-meta {
   font-size: 13px;
+}
+
+.catalogue-item-price {
+  margin-top: 2px;
+  font-weight: 600;
+}
+
+.catalogue-item-price .muted {
+  font-weight: 400;
+  font-size: 13px;
+}
+
+.add-button {
+  min-width: 132px;
 }
 
 .offer {
@@ -823,7 +905,7 @@ a.code-link {
   text-align: center;
 }
 
-.shop-bar {
+.cart-bar {
   position: fixed;
   left: 0;
   right: 0;
@@ -838,12 +920,81 @@ a.code-link {
   box-shadow: 0 -2px 8px rgb(16 24 40 / 0.06);
 }
 
-.shop-bar .muted {
+.cart-bar .muted {
   font-size: 13px;
 }
 
-.shop-bar button {
+.cart-bar button {
   padding: 10px 24px;
+}
+
+.cart-review h2 {
+  margin-top: 0;
+}
+
+.cart-review .cart-lines {
+  margin: 0 -20px;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.cart-line-qty {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.cart-line-remove {
+  order: 1;
+}
+
+.cart-line-total {
+  min-width: 96px;
+  text-align: right;
+  font-weight: 600;
+}
+
+.cart-summary {
+  display: flex;
+  justify-content: flex-end;
+  margin: 16px 0;
+  text-align: right;
+}
+
+.cart-summary .muted {
+  font-size: 13px;
+}
+
+/* Phone: the quantity controls move under the product instead of squeezing its name. */
+@media (max-width: 560px) {
+  .catalogue-item,
+  .cart-line {
+    flex-wrap: wrap;
+    row-gap: 10px;
+  }
+
+  .catalogue-item-info {
+    flex-basis: calc(100% - 78px);
+  }
+
+  .catalogue-item > .stepper,
+  .catalogue-item > .add-button {
+    margin-left: 78px;
+  }
+
+  .add-button {
+    min-width: 132px;
+  }
+
+  .cart-line-remove {
+    order: 0;
+  }
+
+  .cart-line-qty {
+    flex-basis: 100%;
+    justify-content: space-between;
+    padding-left: 50px;
+  }
 }
 
 /* Employees */

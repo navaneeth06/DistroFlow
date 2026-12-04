@@ -1,3 +1,5 @@
+import type { Offer } from './offers'
+
 export type Paged<T> = {
   items: T[]
   page: number
@@ -85,3 +87,21 @@ export type Employee = {
   status: 'Active' | 'Deactivated' | 'Anonymised'
   roles: string[]
 }
+
+// A product as one retailer sees it: their price and the offers running now.
+export type CatalogueProduct = {
+  productId: string
+  sku: string
+  name: string
+  description: string | null
+  unit: string
+  brand: string | null
+  category: string | null
+  imageUrl: string | null
+  price: number
+  offers: Offer[]
+}
+
+export type FacetCount = { value: string; count: number }
+
+export type CatalogueFacets = { brands: FacetCount[]; categories: FacetCount[] }
