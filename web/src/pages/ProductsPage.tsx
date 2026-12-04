@@ -59,15 +59,17 @@ export default function ProductsPage() {
               {data.items.map(p => (
                 <tr key={p.id}>
                   <td className="code">{p.sku}</td>
-                  <td>{p.name}</td>
+                  <td>{isAdmin ? <Link to={`/products/${p.id}/edit`}>{p.name}</Link> : p.name}</td>
                   <td>{p.unit}</td>
                   <td>
                     <span className={p.isActive ? 'badge ok' : 'badge'}>{p.isActive ? 'Active' : 'Inactive'}</span>
                   </td>
                   {isAdmin && (
                     <td className="row-actions">
-                      <Link to={`/products/${p.id}/edit`}>Edit</Link>
-                      <button className="link" onClick={() => toggleActive(p)}>
+                      <Link className="btn-sm" to={`/products/${p.id}/edit`}>
+                        Edit
+                      </Link>
+                      <button className="btn-sm" onClick={() => toggleActive(p)}>
                         {p.isActive ? 'Deactivate' : 'Activate'}
                       </button>
                     </td>

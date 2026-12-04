@@ -115,10 +115,17 @@ a:hover {
   flex: 1;
 }
 
-.breadcrumb {
-  margin: 0 0 4px;
+.back-link {
+  display: inline-block;
+  margin-bottom: 8px;
   font-size: 13px;
+  font-weight: 500;
   color: var(--muted);
+}
+
+.back-link:hover {
+  color: var(--accent);
+  text-decoration: none;
 }
 
 .card,
@@ -192,7 +199,32 @@ td.empty {
 }
 
 .row-actions > * + * {
-  margin-left: 16px;
+  margin-left: 6px;
+}
+
+/* Small outlined buttons for row actions, so every action looks clickable. */
+.btn-sm,
+a.btn-sm {
+  display: inline-block;
+  padding: 4px 12px;
+  border: 1px solid #cfd5dc;
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.btn-sm:hover,
+a.btn-sm:hover {
+  background: var(--bg);
+  border-color: #b8c0c9;
+  text-decoration: none;
+}
+
+.btn-sm.danger {
+  color: var(--danger);
 }
 
 .badge {
@@ -360,23 +392,6 @@ a.button.secondary:hover {
 
 button.secondary:disabled:hover {
   background: var(--surface);
-}
-
-button.link {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--accent);
-  font-weight: 500;
-}
-
-button.link:hover {
-  background: none;
-  text-decoration: underline;
-}
-
-.row-actions a {
-  font-weight: 500;
 }
 
 /* Text */

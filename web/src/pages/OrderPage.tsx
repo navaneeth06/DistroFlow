@@ -1,4 +1,5 @@
 import { Link, useParams } from 'react-router'
+import BackLink from '../components/BackLink'
 import { formatDateTime } from '../lib/dates'
 import { formatMoney } from '../lib/money'
 import type { OrderDetails, Retailer } from '../lib/types'
@@ -16,9 +17,7 @@ export default function OrderPage() {
     <>
       <div className="page-header">
         <div>
-          <p className="breadcrumb">
-            <Link to="/orders">Orders</Link> /
-          </p>
+          <BackLink to="/orders">Back to orders</BackLink>
           <h1>
             {order.orderNumber} <span className="badge ok">{order.status}</span>
           </h1>

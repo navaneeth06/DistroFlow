@@ -45,6 +45,7 @@ export default function RetailersPage() {
                 <th>Price list</th>
                 <th className="num">Credit limit</th>
                 <th>Ordering link</th>
+                <th />
               </tr>
             </thead>
             <tbody>
@@ -60,11 +61,21 @@ export default function RetailersPage() {
                   <td>
                     <span className={r.hasOrderLink ? 'badge ok' : 'badge'}>{r.hasOrderLink ? 'Active' : 'None'}</span>
                   </td>
+                  <td className="row-actions">
+                    <Link className="btn-sm" to={`/retailers/${r.id}`}>
+                      View
+                    </Link>
+                    {canManage && (
+                      <Link className="btn-sm" to={`/retailers/${r.id}/edit`}>
+                        Edit
+                      </Link>
+                    )}
+                  </td>
                 </tr>
               ))}
               {data.items.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="empty">
+                  <td colSpan={7} className="empty">
                     No retailers yet.
                   </td>
                 </tr>

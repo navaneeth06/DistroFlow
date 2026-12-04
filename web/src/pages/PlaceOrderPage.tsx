@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
+import BackLink from '../components/BackLink'
 import { errorMessage, request } from '../lib/api'
 import { estimateSubtotal, orderLines, type Quantities } from '../lib/cart'
 import { formatMoney } from '../lib/money'
@@ -17,6 +18,7 @@ export default function PlaceOrderPage() {
     <>
       <div className="page-header">
         <div>
+          <BackLink to="/orders">Back to orders</BackLink>
           <h1>Place order</h1>
           <p className="subtitle">Prices and offers come from the retailer's price list.</p>
         </div>

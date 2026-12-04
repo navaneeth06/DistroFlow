@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
+import BackLink from '../components/BackLink'
 import { errorMessage, request } from '../lib/api'
 import type { Product } from '../lib/types'
 import { units } from '../lib/units'
@@ -56,9 +57,7 @@ function ProductForm({ id, initial }: { id?: string; initial: ProductInput }) {
     <>
       <div className="page-header">
         <div>
-          <p className="breadcrumb">
-            <Link to="/products">Products</Link> /
-          </p>
+          <BackLink to="/products">Back to products</BackLink>
           <h1>{id ? 'Edit product' : 'New product'}</h1>
         </div>
       </div>

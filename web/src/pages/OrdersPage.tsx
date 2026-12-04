@@ -45,6 +45,7 @@ export default function OrdersPage() {
                 <th>Placed</th>
                 <th>Status</th>
                 <th className="num">Total</th>
+                <th />
               </tr>
             </thead>
             <tbody>
@@ -61,11 +62,16 @@ export default function OrdersPage() {
                     <span className="badge ok">{o.status}</span>
                   </td>
                   <td className="num">{formatMoney(o.total)}</td>
+                  <td className="row-actions">
+                    <Link className="btn-sm" to={`/orders/${o.id}`}>
+                      View
+                    </Link>
+                  </td>
                 </tr>
               ))}
               {data.items.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="empty">
+                  <td colSpan={6} className="empty">
                     No orders yet.
                   </td>
                 </tr>

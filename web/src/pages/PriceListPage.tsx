@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useParams } from 'react-router'
+import { useParams } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
 import { hasAnyRole, Roles } from '../auth/roles'
+import BackLink from '../components/BackLink'
 import { errorMessage, request } from '../lib/api'
 import { formatMoney } from '../lib/money'
 import type { Paged, PriceListDetails, Product } from '../lib/types'
@@ -32,9 +33,7 @@ export default function PriceListPage() {
     <>
       <div className="page-header">
         <div>
-          <p className="breadcrumb">
-            <Link to="/price-lists">Price lists</Link> /
-          </p>
+          <BackLink to="/price-lists">Back to price lists</BackLink>
           <h1>{data.name}</h1>
           <p className="subtitle">{plural(data.items.length, 'product')} priced</p>
         </div>
@@ -61,7 +60,7 @@ export default function PriceListPage() {
                 <td className="num">{formatMoney(item.price)}</td>
                 {isAdmin && (
                   <td className="row-actions">
-                    <button className="link" onClick={() => removePrice(item.productId)}>
+                    <button className="btn-sm danger" onClick={() => removePrice(item.productId)}>
                       Remove
                     </button>
                   </td>

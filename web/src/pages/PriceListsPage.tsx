@@ -52,6 +52,7 @@ export default function PriceListsPage() {
             <thead>
               <tr>
                 <th>Name</th>
+                <th />
               </tr>
             </thead>
             <tbody>
@@ -60,11 +61,18 @@ export default function PriceListsPage() {
                   <td>
                     <Link to={`/price-lists/${list.id}`}>{list.name}</Link>
                   </td>
+                  <td className="row-actions">
+                    <Link className="btn-sm" to={`/price-lists/${list.id}`}>
+                      {isAdmin ? 'Manage prices' : 'View prices'}
+                    </Link>
+                  </td>
                 </tr>
               ))}
               {data.items.length === 0 && (
                 <tr>
-                  <td className="empty">No price lists yet.</td>
+                  <td colSpan={2} className="empty">
+                    No price lists yet.
+                  </td>
                 </tr>
               )}
             </tbody>

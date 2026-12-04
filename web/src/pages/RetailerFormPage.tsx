@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
+import BackLink from '../components/BackLink'
 import { errorMessage, request } from '../lib/api'
 import type { Paged, PriceList, Retailer } from '../lib/types'
 import { useFetch } from '../lib/useFetch'
@@ -82,9 +83,9 @@ function RetailerForm({ id, initial }: { id?: string; initial: RetailerInput }) 
     <>
       <div className="page-header">
         <div>
-          <p className="breadcrumb">
-            <Link to="/retailers">Retailers</Link> /
-          </p>
+          <BackLink to={id ? `/retailers/${id}` : '/retailers'}>
+            {id ? 'Back to retailer' : 'Back to retailers'}
+          </BackLink>
           <h1>{id ? 'Edit retailer' : 'New retailer'}</h1>
         </div>
       </div>

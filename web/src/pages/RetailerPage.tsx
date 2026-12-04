@@ -1,6 +1,7 @@
 import { Link, useParams } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
 import { hasAnyRole, Roles } from '../auth/roles'
+import BackLink from '../components/BackLink'
 import CreditLimitForm from '../components/CreditLimitForm'
 import OrderLinkPanel from '../components/OrderLinkPanel'
 import { formatMoney } from '../lib/money'
@@ -22,9 +23,7 @@ export default function RetailerPage() {
     <>
       <div className="page-header">
         <div>
-          <p className="breadcrumb">
-            <Link to="/retailers">Retailers</Link> /
-          </p>
+          <BackLink to="/retailers">Back to retailers</BackLink>
           <h1>{retailer.name}</h1>
           <p className="subtitle">{retailer.code}</p>
         </div>
