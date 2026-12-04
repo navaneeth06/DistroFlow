@@ -11,9 +11,11 @@ type ProductInput = {
   name: string
   description: string
   unit: string
+  brand: string
+  category: string
 }
 
-const empty: ProductInput = { sku: '', name: '', description: '', unit: 'PCS' }
+const empty: ProductInput = { sku: '', name: '', description: '', unit: 'PCS', brand: '', category: '' }
 
 export default function ProductFormPage() {
   const { id } = useParams()
@@ -24,7 +26,14 @@ export default function ProductFormPage() {
 
   // Render the form only once the product is loaded, so its fields start filled in.
   const initial = data
-    ? { sku: data.sku, name: data.name, description: data.description ?? '', unit: data.unit }
+    ? {
+        sku: data.sku,
+        name: data.name,
+        description: data.description ?? '',
+        unit: data.unit,
+        brand: data.brand ?? '',
+        category: data.category ?? '',
+      }
     : empty
   return <ProductForm id={id} initial={initial} />
 }
@@ -74,6 +83,16 @@ function ProductForm({ id, initial }: { id?: string; initial: ProductInput }) {
           <span>Description (optional)</span>
           <input value={form.description} onChange={e => update('description', e.target.value)} maxLength={1000} />
         </label>
+        <div className="row">
+          <label className="grow">
+            <span>Brand (optional)</span>
+            <input value={form.brand} onChange={e => update('brand', e.target.value)} maxLength={100} />
+          </label>
+          <label className="grow">
+            <span>Category (optional)</span>
+            <input value={form.category} onChange={e => update('category', e.target.value)} maxLength={100} />
+          </label>
+        </div>
         <label>
           <span>Unit</span>
           <select value={form.unit} onChange={e => update('unit', e.target.value)}>

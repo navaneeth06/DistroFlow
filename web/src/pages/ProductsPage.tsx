@@ -59,6 +59,8 @@ export default function ProductsPage() {
               <tr>
                 <th>SKU</th>
                 <th>Name</th>
+                <th>Brand</th>
+                <th>Category</th>
                 <th>Unit</th>
                 <th>Status</th>
                 {isAdmin && <th />}
@@ -69,6 +71,8 @@ export default function ProductsPage() {
                 <tr key={p.id}>
                   <td className="code">{p.sku}</td>
                   <td>{isAdmin ? <Link to={`/products/${p.id}/edit`}>{p.name}</Link> : p.name}</td>
+                  <td>{p.brand ?? '—'}</td>
+                  <td>{p.category ?? '—'}</td>
                   <td>{p.unit}</td>
                   <td>
                     <span className={p.isActive ? 'badge ok' : 'badge'}>{p.isActive ? 'Active' : 'Inactive'}</span>
@@ -87,7 +91,7 @@ export default function ProductsPage() {
               ))}
               {data.items.length === 0 && (
                 <tr>
-                  <td colSpan={isAdmin ? 5 : 4} className="empty">
+                  <td colSpan={isAdmin ? 7 : 6} className="empty">
                     {search ? `No products match “${search}”.` : 'No products yet.'}
                   </td>
                 </tr>
