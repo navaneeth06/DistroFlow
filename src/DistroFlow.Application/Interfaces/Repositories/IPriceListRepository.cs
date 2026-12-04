@@ -22,4 +22,12 @@ public interface IPriceListRepository
 
     // With items and their products, for display.
     Task<PriceList?> GetDetailsAsync(Guid id, CancellationToken cancellationToken = default);
+
+    // Priced, active products on one list, with Product loaded; searched and paged in the database.
+    Task<PagedResult<PriceListItem>> ListActiveItemsAsync(
+        Guid priceListId,
+        string? search,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default);
 }

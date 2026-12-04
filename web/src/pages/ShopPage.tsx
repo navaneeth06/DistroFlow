@@ -5,7 +5,7 @@ import { estimateSubtotal, orderLines, type Quantities } from '../lib/cart'
 import { formatMoney } from '../lib/money'
 import { describeOffer, type Offer } from '../lib/offers'
 import { plural } from '../lib/text'
-import type { Order } from '../lib/types'
+import type { Order, Paged } from '../lib/types'
 import { useFetch } from '../lib/useFetch'
 
 type ShopSession = { accessToken: string; retailerName: string; distributorName: string }
@@ -85,7 +85,9 @@ function ShopFrame({ distributor, children }: { distributor?: string; children: 
 }
 
 function Shop({ session }: { session: ShopSession }) {
-  const { data: products, error } = useFetch<ShopProduct[]>('/shop/products', session.accessToken)
+  // Paged on the API; search and paging in the shop UI come with the cart.
+  const { data: page, error } = useFetch<Paged<ShopProduct>>('/shop/products?page=1&pageSize=100', session.accessToken)
+  const products = page?.items
   const [quantities, setQuantities] = useState<Quantities>({})
   const [placed, setPlaced] = useState<Order | null>(null)
   const [orderError, setOrderError] = useState('')

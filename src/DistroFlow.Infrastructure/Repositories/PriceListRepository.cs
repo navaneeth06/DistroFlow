@@ -49,4 +49,30 @@ public class PriceListRepository : IPriceListRepository
             .Include(p => p.Items)
             .ThenInclude(i => i.Product)
             .SingleOrDefaultAsync(p => p.Id == id, cancellationToken);
+
+    public Task<PagedResult<PriceListItem>> ListActiveItemsAsync(
+        Guid priceListId,
+        string? search,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default)
+    {
+        var query = _dbContext.PriceListItems
+            .AsNoTracking()
+            .Include(i => i.Product)
+            .Where(i => i.PriceListId == priceListId && i.Product.IsActive);
+
+        if (search is not null)
+        {
+            var pattern = SearchPattern.Contains(search);
+            query = query.Where(i =>
+                EF.Functions.ILike(i.Product.Name, pattern, SearchPattern.EscapeCharacter) ||
+                EF.Functions.ILike(i.Product.Sku, pattern, SearchPattern.EscapeCharacter));
+        }
+
+        return query
+            .OrderBy(i => i.Product.Name)
+            .ThenBy(i => i.ProductId)
+            .ToPagedResultAsync(page, pageSize, cancellationToken);
+    }
 }

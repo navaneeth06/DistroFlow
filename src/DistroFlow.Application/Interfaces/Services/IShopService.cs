@@ -1,4 +1,5 @@
 using DistroFlow.Application.Common;
+using DistroFlow.Application.DTOs.Common;
 using DistroFlow.Application.DTOs.Orders;
 using DistroFlow.Application.DTOs.Shop;
 
@@ -12,8 +13,9 @@ public interface IShopService
         CancellationToken cancellationToken = default);
 
     // The retailer's price list: active products only, with the offers running now.
-    Task<Result<IReadOnlyList<ShopProductResponse>>> ListProductsAsync(
+    Task<Result<PagedResult<ShopProductResponse>>> ListProductsAsync(
         Guid retailerId,
+        SearchPageRequest request,
         CancellationToken cancellationToken = default);
 
     Task<Result<OrderDetailsResponse>> PlaceOrderAsync(
