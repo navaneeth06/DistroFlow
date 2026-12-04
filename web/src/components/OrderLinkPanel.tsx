@@ -48,7 +48,7 @@ export default function OrderLinkPanel({ retailer, onChanged }: { retailer: Reta
           <h2>Ordering link</h2>
           <p className="muted">
             {retailer.hasOrderLink && retailer.orderLinkCreatedAtUtc
-              ? `Active since ${formatDateTime(retailer.orderLinkCreatedAtUtc)}`
+              ? `Active since ${formatDateTime(retailer.orderLinkCreatedAtUtc)}. For security it can't be shown again, use Replace link to send a new one.`
               : 'No link yet. The shop orders through a private link, no login needed.'}
           </p>
         </div>

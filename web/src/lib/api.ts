@@ -66,5 +66,9 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   }
 
   if (response.status === 204) return undefined as T
+  // In dev a stopped API or proxy answers with index.html instead of JSON.
+  if (!response.headers.get('Content-Type')?.includes('json')) {
+    throw new ApiError(response.status, 'Unexpected response from the server. Is the API running?')
+  }
   return response.json()
 }
