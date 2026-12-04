@@ -230,3 +230,40 @@ button.link {
 .pager .muted {
   margin-right: 8px;
 }
+
+.toolbar h1 {
+  margin: 0;
+}
+
+a.button {
+  display: inline-block;
+  padding: 6px 14px;
+  border-radius: 4px;
+  background: var(--accent);
+  color: #fff;
+  text-decoration: none;
+}
+
+a.button:hover {
+  background: var(--accent-dark);
+}
+
+.row-actions {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.row-actions > * + * {
+  margin-left: 12px;
+}
+
+.form {
+  max-width: 480px;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 4px;
+}

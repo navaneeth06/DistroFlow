@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ApiError, request } from './api'
 
-export function useFetch<T>(path: string) {
+// Pass null to skip loading, e.g. a form in "new" mode.
+export function useFetch<T>(path: string | null) {
   const [data, setData] = useState<T | null>(null)
   const [error, setError] = useState('')
   const [version, setVersion] = useState(0)
 
   useEffect(() => {
+    if (path === null) return
+
     // Ignore a slow response that arrives after the user already moved on.
     let current = true
 
