@@ -16,6 +16,10 @@ describe('problemMessage', () => {
       .toBe('Something went wrong. Please try again.')
   })
 
+  it('explains rate limiting, which has no body', () => {
+    expect(problemMessage(429, null)).toBe('Too many attempts. Please wait a minute and try again.')
+  })
+
   it('handles an empty body', () => {
     expect(problemMessage(404, null)).toBe('Request failed (404).')
   })

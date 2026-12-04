@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { errorMessage, request } from './api'
 
 // Pass null to skip loading, e.g. a form in "new" mode.
-export function useFetch<T>(path: string | null) {
+export function useFetch<T>(path: string | null, token?: string) {
   const [data, setData] = useState<T | null>(null)
   const [error, setError] = useState('')
   const [version, setVersion] = useState(0)
@@ -13,7 +13,7 @@ export function useFetch<T>(path: string | null) {
     // Ignore a slow response that arrives after the user already moved on.
     let current = true
 
-    request<T>(path)
+    request<T>(path, { token })
       .then(result => {
         if (!current) return
         setData(result)
@@ -26,7 +26,7 @@ export function useFetch<T>(path: string | null) {
     return () => {
       current = false
     }
-  }, [path, version])
+  }, [path, token, version])
 
   const reload = useCallback(() => setVersion(v => v + 1), [])
 

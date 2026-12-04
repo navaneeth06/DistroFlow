@@ -23,6 +23,7 @@ export function problemMessage(status: number, problem: ProblemDetails | null): 
   const firstFieldError = Object.values(problem?.errors ?? {})[0]?.[0]
   if (firstFieldError) return firstFieldError
 
+  if (status === 429) return 'Too many attempts. Please wait a minute and try again.'
   if (status >= 500) return 'Something went wrong. Please try again.'
   return problem?.title ?? `Request failed (${status}).`
 }
@@ -35,14 +36,17 @@ type RequestOptions = {
   method?: string
   body?: unknown
   headers?: Record<string, string>
+  // A retailer's shop token. When set, the employee session is left out entirely.
+  token?: string
 }
 
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const headers: Record<string, string> = { ...options.headers }
   if (options.body !== undefined) headers['Content-Type'] = 'application/json'
 
-  const session = loadSession()
-  if (session) headers['Authorization'] = `Bearer ${session.token}`
+  const session = options.token ? null : loadSession()
+  const token = options.token ?? session?.token
+  if (token) headers['Authorization'] = `Bearer ${token}`
 
   const response = await fetch(`/api/v1${path}`, {
     method: options.method ?? 'GET',

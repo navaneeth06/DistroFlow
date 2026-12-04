@@ -9,7 +9,7 @@ export function orderLines(quantities: Quantities) {
 }
 
 // Only a preview: offers and the real total are worked out by the server.
-export function estimateSubtotal(items: PriceListItem[], quantities: Quantities): number {
+export function estimateSubtotal(items: Pick<PriceListItem, 'productId' | 'price'>[], quantities: Quantities): number {
   const paise = orderLines(quantities).reduce((sum, line) => {
     const item = items.find(i => i.productId === line.productId)
     return item ? sum + Math.round(item.price * 100) * line.quantity : sum

@@ -13,6 +13,7 @@ import ProductsPage from './pages/ProductsPage'
 import RetailerFormPage from './pages/RetailerFormPage'
 import RetailerPage from './pages/RetailerPage'
 import RetailersPage from './pages/RetailersPage'
+import ShopPage from './pages/ShopPage'
 
 export default function App() {
   return (
@@ -20,6 +21,7 @@ export default function App() {
       <AuthProvider>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/order/:token" element={<ShopPage />} />
           <Route
             element={
               <RequireAuth>
