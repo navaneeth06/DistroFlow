@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ApiError, request } from './api'
+import { errorMessage, request } from './api'
 
 // Pass null to skip loading, e.g. a form in "new" mode.
 export function useFetch<T>(path: string | null) {
@@ -20,7 +20,7 @@ export function useFetch<T>(path: string | null) {
         setError('')
       })
       .catch(err => {
-        if (current) setError(err instanceof ApiError ? err.message : 'Could not reach the server.')
+        if (current) setError(errorMessage(err))
       })
 
     return () => {

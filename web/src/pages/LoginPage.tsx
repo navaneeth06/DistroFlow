@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
-import { ApiError } from '../lib/api'
+import { errorMessage } from '../lib/api'
 
 export default function LoginPage() {
   const { session, signIn } = useAuth()
@@ -23,7 +23,7 @@ export default function LoginPage() {
       await signIn(email, password)
       navigate(from, { replace: true })
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not reach the server.')
+      setError(errorMessage(err))
     } finally {
       setSubmitting(false)
     }

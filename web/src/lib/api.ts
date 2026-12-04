@@ -27,6 +27,10 @@ export function problemMessage(status: number, problem: ProblemDetails | null): 
   return problem?.title ?? `Request failed (${status}).`
 }
 
+export function errorMessage(err: unknown): string {
+  return err instanceof ApiError ? err.message : 'Could not reach the server.'
+}
+
 type RequestOptions = {
   method?: string
   body?: unknown

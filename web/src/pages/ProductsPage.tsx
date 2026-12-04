@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
 import { hasAnyRole, Roles } from '../auth/roles'
 import Pager from '../components/Pager'
-import { ApiError, request } from '../lib/api'
+import { errorMessage, request } from '../lib/api'
 import type { Paged, Product } from '../lib/types'
 import { useFetch } from '../lib/useFetch'
 
@@ -23,7 +23,7 @@ export default function ProductsPage() {
       await request(`/products/${product.id}/${product.isActive ? 'deactivate' : 'activate'}`, { method: 'POST' })
       reload()
     } catch (err) {
-      setActionError(err instanceof ApiError ? err.message : 'Could not reach the server.')
+      setActionError(errorMessage(err))
     }
   }
 

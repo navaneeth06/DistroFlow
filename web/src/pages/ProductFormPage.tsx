@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { ApiError, request } from '../lib/api'
+import { errorMessage, request } from '../lib/api'
 import type { Product } from '../lib/types'
 import { units } from '../lib/units'
 import { useFetch } from '../lib/useFetch'
@@ -47,7 +47,7 @@ function ProductForm({ id, initial }: { id?: string; initial: ProductInput }) {
       await request(id ? `/products/${id}` : '/products', { method: id ? 'PUT' : 'POST', body })
       navigate('/products')
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not reach the server.')
+      setError(errorMessage(err))
       setSaving(false)
     }
   }
