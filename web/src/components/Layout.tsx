@@ -11,6 +11,7 @@ export default function Layout() {
         <nav>
           <NavLink to="/products">Products</NavLink>
           <NavLink to="/price-lists">Price lists</NavLink>
+          <NavLink to="/retailers">Retailers</NavLink>
         </nav>
         <div className="right">
           {session?.roles.map(role => (

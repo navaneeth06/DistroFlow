@@ -7,6 +7,9 @@ import PriceListPage from './pages/PriceListPage'
 import PriceListsPage from './pages/PriceListsPage'
 import ProductFormPage from './pages/ProductFormPage'
 import ProductsPage from './pages/ProductsPage'
+import RetailerFormPage from './pages/RetailerFormPage'
+import RetailerPage from './pages/RetailerPage'
+import RetailersPage from './pages/RetailersPage'
 
 export default function App() {
   return (
@@ -27,6 +30,10 @@ export default function App() {
             <Route path="/products/:id/edit" element={<ProductFormPage />} />
             <Route path="/price-lists" element={<PriceListsPage />} />
             <Route path="/price-lists/:id" element={<PriceListPage />} />
+            <Route path="/retailers" element={<RetailersPage />} />
+            <Route path="/retailers/new" element={<RetailerFormPage />} />
+            <Route path="/retailers/:id" element={<RetailerPage />} />
+            <Route path="/retailers/:id/edit" element={<RetailerFormPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

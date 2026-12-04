@@ -259,7 +259,36 @@ select:focus {
 }
 
 .form {
-  max-width: 520px;
+  max-width: 640px;
+}
+
+.form .row {
+  display: flex;
+  gap: 16px;
+}
+
+.form .row .grow {
+  flex: 1;
+}
+
+.hint {
+  font-size: 13px;
+  margin: 0 0 16px;
+}
+
+.details {
+  display: grid;
+  grid-template-columns: 160px 1fr;
+  gap: 12px 24px;
+  margin: 0;
+}
+
+.details dt {
+  color: var(--muted);
+}
+
+.details dd {
+  margin: 0;
 }
 
 .actions {
@@ -317,13 +346,15 @@ button:disabled {
   cursor: default;
 }
 
-button.secondary {
+button.secondary,
+a.button.secondary {
   background: var(--surface);
   color: var(--text);
   border-color: #cfd5dc;
 }
 
-button.secondary:hover:not(:disabled) {
+button.secondary:hover:not(:disabled),
+a.button.secondary:hover {
   background: var(--bg);
 }
 

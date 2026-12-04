@@ -31,3 +31,17 @@ export type PriceListItem = {
 export type PriceListDetails = PriceList & {
   items: PriceListItem[]
 }
+
+export type Retailer = {
+  id: string
+  code: string
+  name: string
+  phone: string
+  email: string | null
+  address: string | null
+  priceListId: string
+  creditLimit: number
+  paymentTermsDays: number
+  hasOrderLink: boolean
+  orderLinkCreatedAtUtc: string | null
+}

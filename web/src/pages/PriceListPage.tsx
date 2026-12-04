@@ -5,6 +5,7 @@ import { hasAnyRole, Roles } from '../auth/roles'
 import { errorMessage, request } from '../lib/api'
 import { formatMoney } from '../lib/money'
 import type { Paged, PriceListDetails, Product } from '../lib/types'
+import { plural } from '../lib/text'
 import { useFetch } from '../lib/useFetch'
 
 export default function PriceListPage() {
@@ -35,7 +36,7 @@ export default function PriceListPage() {
             <Link to="/price-lists">Price lists</Link> /
           </p>
           <h1>{data.name}</h1>
-          <p className="subtitle">{data.items.length} products priced</p>
+          <p className="subtitle">{plural(data.items.length, 'product')} priced</p>
         </div>
       </div>
       {isAdmin && <SetPriceForm priceListId={data.id} onSaved={reload} />}

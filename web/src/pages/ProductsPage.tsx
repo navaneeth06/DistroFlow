@@ -5,6 +5,7 @@ import { hasAnyRole, Roles } from '../auth/roles'
 import Pager from '../components/Pager'
 import { errorMessage, request } from '../lib/api'
 import type { Paged, Product } from '../lib/types'
+import { plural } from '../lib/text'
 import { useFetch } from '../lib/useFetch'
 
 const pageSize = 20
@@ -32,7 +33,7 @@ export default function ProductsPage() {
       <div className="page-header">
         <div>
           <h1>Products</h1>
-          <p className="subtitle">{data ? `${data.totalCount} products in your catalogue` : 'Your catalogue'}</p>
+          <p className="subtitle">{data ? `${plural(data.totalCount, 'product')} in your catalogue` : 'Your catalogue'}</p>
         </div>
         <span className="spacer" />
         {isAdmin && (
