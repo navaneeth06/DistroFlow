@@ -1,6 +1,8 @@
 import { Link, useParams } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
 import { hasAnyRole, Roles } from '../auth/roles'
+import CreditLimitForm from '../components/CreditLimitForm'
+import OrderLinkPanel from '../components/OrderLinkPanel'
 import { formatMoney } from '../lib/money'
 import type { PriceList, Retailer } from '../lib/types'
 import { useFetch } from '../lib/useFetch'
@@ -9,7 +11,8 @@ export default function RetailerPage() {
   const { id } = useParams()
   const { session } = useAuth()
   const canManage = hasAnyRole(session?.roles, Roles.Administrator, Roles.SalesStaff)
-  const { data: retailer, error } = useFetch<Retailer>(`/retailers/${id}`)
+  const canSetCredit = hasAnyRole(session?.roles, Roles.Administrator, Roles.Approver)
+  const { data: retailer, error, reload } = useFetch<Retailer>(`/retailers/${id}`)
   const { data: priceList } = useFetch<PriceList>(retailer ? `/price-lists/${retailer.priceListId}` : null)
 
   if (error) return <p className="error">{error}</p>
@@ -49,6 +52,9 @@ export default function RetailerPage() {
           <dd>{retailer.paymentTermsDays === 0 ? 'Cash on delivery' : `${retailer.paymentTermsDays} days`}</dd>
         </dl>
       </div>
+
+      {canManage && <OrderLinkPanel retailer={retailer} onChanged={reload} />}
+      {canSetCredit && <CreditLimitForm retailer={retailer} onSaved={reload} />}
     </>
   )
 }

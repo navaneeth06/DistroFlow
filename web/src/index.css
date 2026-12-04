@@ -487,3 +487,45 @@ button.link:hover {
   }
 }
 
+
+/* Retailer sections */
+
+.section {
+  margin-top: 16px;
+}
+
+.section h2 {
+  margin: 0 0 4px;
+}
+
+.section .muted {
+  margin: 0 0 12px;
+}
+
+.section-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.section-header .spacer {
+  flex: 1;
+}
+
+.new-link {
+  margin-top: 8px;
+  padding: 16px;
+  border-radius: 6px;
+  background: var(--accent-soft);
+}
+
+.new-link p {
+  margin: 0 0 8px;
+  font-weight: 500;
+}
+
+.new-link input {
+  flex: 1;
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 13px;
+}
