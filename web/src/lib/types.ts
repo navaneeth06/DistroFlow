@@ -72,3 +72,13 @@ export type OrderLine = {
 export type OrderDetails = Order & {
   lines: OrderLine[]
 }
+
+export type Employee = {
+  id: string
+  fullName: string
+  email: string | null
+  phone: string | null
+  employeeCode: string | null
+  status: 'Active' | 'Deactivated' | 'Anonymised'
+  roles: string[]
+}

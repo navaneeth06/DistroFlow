@@ -2,6 +2,9 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { AuthProvider } from './auth/AuthProvider'
 import { RequireAuth } from './auth/RequireAuth'
 import Layout from './components/Layout'
+import EmployeePage from './pages/EmployeePage'
+import EmployeesPage from './pages/EmployeesPage'
+import InviteEmployeePage from './pages/InviteEmployeePage'
 import LoginPage from './pages/LoginPage'
 import OrderPage from './pages/OrderPage'
 import OrdersPage from './pages/OrdersPage'
@@ -42,6 +45,9 @@ export default function App() {
             <Route path="/orders" element={<OrdersPage />} />
             <Route path="/orders/new" element={<PlaceOrderPage />} />
             <Route path="/orders/:id" element={<OrderPage />} />
+            <Route path="/employees" element={<EmployeesPage />} />
+            <Route path="/employees/new" element={<InviteEmployeePage />} />
+            <Route path="/employees/:id" element={<EmployeePage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

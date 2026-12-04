@@ -786,3 +786,90 @@ a.code-link {
 .shop-bar button {
   padding: 10px 24px;
 }
+
+/* Employees */
+
+fieldset {
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  margin-bottom: 8px;
+  font-weight: 500;
+}
+
+.role-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+label.role-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+label.role-option:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.role-option input {
+  width: auto;
+  margin-top: 3px;
+  accent-color: var(--accent);
+}
+
+.role-option span {
+  margin: 0;
+}
+
+.role-option strong {
+  display: block;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.role-option small {
+  color: var(--muted);
+}
+
+.role-badge {
+  margin: 2px 4px 2px 0;
+}
+
+.form-wide .row {
+  display: flex;
+  gap: 16px;
+}
+
+.form-wide .row .grow {
+  flex: 1;
+}
+
+.notice {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border: 1px solid #b9dfca;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.alert + .section,
+.notice + .section {
+  margin-top: 0;
+}
+
+button.danger-text {
+  color: var(--danger);
+}
