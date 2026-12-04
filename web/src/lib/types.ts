@@ -45,3 +45,14 @@ export type Retailer = {
   hasOrderLink: boolean
   orderLinkCreatedAtUtc: string | null
 }
+
+export type Order = {
+  id: string
+  orderNumber: string
+  retailerId: string
+  status: string
+  subtotal: number
+  discountTotal: number
+  total: number
+  placedAtUtc: string
+}

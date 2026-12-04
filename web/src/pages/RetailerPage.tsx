@@ -30,9 +30,14 @@ export default function RetailerPage() {
         </div>
         <span className="spacer" />
         {canManage && (
-          <Link className="button secondary" to={`/retailers/${retailer.id}/edit`}>
-            Edit
-          </Link>
+          <>
+            <Link className="button secondary" to={`/retailers/${retailer.id}/edit`}>
+              Edit
+            </Link>
+            <Link className="button" to={`/orders/new?retailerId=${retailer.id}`}>
+              Place order
+            </Link>
+          </>
         )}
       </div>
 
