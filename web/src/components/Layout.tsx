@@ -7,7 +7,7 @@ export default function Layout() {
   return (
     <>
       <header className="topbar">
-        <span className="brand">DistroFlow</span>
+        <img className="brand" src="/logo.png" alt="DistroFlow" />
         <nav>
           <NavLink to="/products">Products</NavLink>
         </nav>

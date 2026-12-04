@@ -4,8 +4,8 @@
   --border: #d4dae0;
   --bg: #f4f5f7;
   --surface: #ffffff;
-  --accent: #1f4e8c;
-  --accent-dark: #173c6c;
+  --accent: #05683f;
+  --accent-dark: #024e2f;
   --danger: #b3261e;
   --success: #1e7a3c;
 
@@ -47,7 +47,8 @@ a {
 }
 
 .topbar .brand {
-  font-weight: 600;
+  display: block;
+  height: 26px;
   margin-right: 12px;
 }
 
@@ -206,17 +207,93 @@ button.link {
 }
 
 .login {
+  display: grid;
+  grid-template-columns: minmax(380px, 5fr) 6fr;
+  min-height: 100vh;
+}
+
+.login-form {
   display: flex;
+  flex-direction: column;
   justify-content: center;
-  padding-top: 12vh;
+  padding: 48px 64px;
+  background: var(--surface);
 }
 
-.login form {
-  width: 340px;
+.login-form .logo {
+  height: 34px;
+  align-self: flex-start;
+  margin-bottom: 48px;
 }
 
-.login button {
+.login-form form {
   width: 100%;
+  max-width: 340px;
+}
+
+.login-form h1 {
+  font-size: 22px;
+  margin-bottom: 4px;
+}
+
+.login-form .muted {
+  margin: 0 0 24px;
+}
+
+.login-form button {
+  width: 100%;
+  padding: 8px 14px;
+}
+
+.login-form .small {
+  margin: 48px 0 0;
+  font-size: 13px;
+}
+
+/* Slanted stripes echo the "F" in the logo. */
+.login-side {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 64px;
+  color: #c9d1d9;
+  background:
+    repeating-linear-gradient(-62deg, transparent 0 46px, rgb(3 163 107 / 0.1) 46px 52px),
+    #1c2128;
+}
+
+.login-side .headline {
+  max-width: 440px;
+  margin: 0 0 24px;
+  font-size: 28px;
+  line-height: 1.3;
+  font-weight: 600;
+  color: #fff;
+}
+
+.login-side ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.login-side li {
+  padding: 8px 0;
+  border-top: 1px solid rgb(255 255 255 / 0.12);
+}
+
+@media (max-width: 800px) {
+  .login {
+    grid-template-columns: 1fr;
+  }
+
+  .login-side {
+    display: none;
+  }
+
+  .login-form {
+    padding: 32px 24px;
+  }
 }
 
 .pager {
