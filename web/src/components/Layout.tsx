@@ -1,4 +1,4 @@
-import { Outlet } from 'react-router'
+import { NavLink, Outlet } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
 
 export default function Layout() {
@@ -8,7 +8,9 @@ export default function Layout() {
     <>
       <header className="topbar">
         <span className="brand">DistroFlow</span>
-        <nav />
+        <nav>
+          <NavLink to="/products">Products</NavLink>
+        </nav>
         <div className="right">
           <span>{session?.roles.join(', ')}</span>
           <button className="secondary" onClick={signOut}>

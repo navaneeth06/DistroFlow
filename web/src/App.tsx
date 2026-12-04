@@ -3,6 +3,7 @@ import { AuthProvider } from './auth/AuthProvider'
 import { RequireAuth } from './auth/RequireAuth'
 import Layout from './components/Layout'
 import LoginPage from './pages/LoginPage'
+import ProductsPage from './pages/ProductsPage'
 
 export default function App() {
   return (
@@ -17,7 +18,8 @@ export default function App() {
               </RequireAuth>
             }
           >
-            <Route index element={<p className="muted">Signed in.</p>} />
+            <Route index element={<Navigate to="/products" replace />} />
+            <Route path="/products" element={<ProductsPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

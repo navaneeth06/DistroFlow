@@ -218,3 +218,15 @@ button.link {
 .login button {
   width: 100%;
 }
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.pager .muted {
+  margin-right: 8px;
+}
