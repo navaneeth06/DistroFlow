@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
 import { hasAnyRole, Roles } from '../auth/roles'
 import Pager from '../components/Pager'
+import SearchBox from '../components/SearchBox'
 import { errorMessage, request } from '../lib/api'
 import type { Paged, Product } from '../lib/types'
 import { plural } from '../lib/text'
@@ -15,7 +16,8 @@ export default function ProductsPage() {
   const isAdmin = hasAnyRole(session?.roles, Roles.Administrator)
   const [params, setParams] = useSearchParams()
   const page = Math.max(1, Number(params.get('page')) || 1)
-  const { data, error, reload } = useFetch<Paged<Product>>(`/products?page=${page}&pageSize=${pageSize}`)
+  const search = params.get('search') ?? ''
+  const { data, error, reload } = useFetch<Paged<Product>>(`/products?page=${page}&pageSize=${pageSize}&search=${encodeURIComponent(search)}`)
   const [actionError, setActionError] = useState('')
 
   async function toggleActive(product: Product) {
@@ -33,7 +35,7 @@ export default function ProductsPage() {
       <div className="page-header">
         <div>
           <h1>Products</h1>
-          <p className="subtitle">{data ? `${plural(data.totalCount, 'product')} in your catalogue` : 'Your catalogue'}</p>
+          <p className="subtitle">{!data ? 'Your catalogue' : search ? plural(data.totalCount, 'match', 'matches') : `${plural(data.totalCount, 'product')} in your catalogue`}</p>
         </div>
         <span className="spacer" />
         {isAdmin && (
@@ -43,6 +45,13 @@ export default function ProductsPage() {
         )}
       </div>
       {(error || actionError) && <p className="error">{error || actionError}</p>}
+      <div className="toolbar">
+        <SearchBox
+          value={search}
+          onChange={text => setParams(text ? { search: text } : {})}
+          placeholder="Search by name or SKU"
+        />
+      </div>
       {data && (
         <div className="card">
           <table>
@@ -79,7 +88,7 @@ export default function ProductsPage() {
               {data.items.length === 0 && (
                 <tr>
                   <td colSpan={isAdmin ? 5 : 4} className="empty">
-                    No products yet.
+                    {search ? `No products match “${search}”.` : 'No products yet.'}
                   </td>
                 </tr>
               )}
@@ -89,7 +98,7 @@ export default function ProductsPage() {
             page={data.page}
             pageSize={data.pageSize}
             totalCount={data.totalCount}
-            onChange={next => setParams({ page: String(next) })}
+            onChange={next => setParams(search ? { search, page: String(next) } : { page: String(next) })}
           />
         </div>
       )}

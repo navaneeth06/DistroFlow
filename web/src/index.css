@@ -144,6 +144,15 @@ a:hover {
   overflow: hidden;
 }
 
+.toolbar {
+  margin-bottom: 12px;
+}
+
+input.search {
+  width: 100%;
+  max-width: 360px;
+}
+
 /* Tables */
 
 table {
