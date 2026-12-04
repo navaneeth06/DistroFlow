@@ -56,3 +56,19 @@ export type Order = {
   total: number
   placedAtUtc: string
 }
+
+export type OrderLine = {
+  productId: string
+  sku: string
+  productName: string
+  unit: string
+  quantity: number
+  freeQuantity: number
+  unitPrice: number
+  discountAmount: number
+  lineTotal: number
+}
+
+export type OrderDetails = Order & {
+  lines: OrderLine[]
+}

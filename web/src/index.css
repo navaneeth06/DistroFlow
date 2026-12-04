@@ -603,3 +603,33 @@ input.qty {
 .totals .grand {
   font-weight: 600;
 }
+
+/* Orders */
+
+a.code-link {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.page-header h1 .badge {
+  margin-left: 8px;
+  vertical-align: middle;
+}
+
+.order-summary {
+  display: flex;
+  justify-content: flex-end;
+  padding: 16px;
+  border-top: 1px solid var(--border);
+  background: #fafbfc;
+}
+
+.order-summary .totals {
+  margin: 0;
+}
+
+.hint-below {
+  font-size: 13px;
+  margin: 12px 0 0;
+}

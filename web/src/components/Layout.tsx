@@ -1,10 +1,8 @@
 import { NavLink, Outlet } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
-import { hasAnyRole, Roles } from '../auth/roles'
 
 export default function Layout() {
   const { session, signOut } = useAuth()
-  const canTakeOrders = hasAnyRole(session?.roles, Roles.Administrator, Roles.SalesStaff)
 
   return (
     <>
@@ -14,7 +12,7 @@ export default function Layout() {
           <NavLink to="/products">Products</NavLink>
           <NavLink to="/price-lists">Price lists</NavLink>
           <NavLink to="/retailers">Retailers</NavLink>
-          {canTakeOrders && <NavLink to="/orders/new">Place order</NavLink>}
+          <NavLink to="/orders">Orders</NavLink>
         </nav>
         <div className="right">
           {session?.roles.map(role => (

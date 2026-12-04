@@ -3,6 +3,8 @@ import { AuthProvider } from './auth/AuthProvider'
 import { RequireAuth } from './auth/RequireAuth'
 import Layout from './components/Layout'
 import LoginPage from './pages/LoginPage'
+import OrderPage from './pages/OrderPage'
+import OrdersPage from './pages/OrdersPage'
 import PlaceOrderPage from './pages/PlaceOrderPage'
 import PriceListPage from './pages/PriceListPage'
 import PriceListsPage from './pages/PriceListsPage'
@@ -35,7 +37,9 @@ export default function App() {
             <Route path="/retailers/new" element={<RetailerFormPage />} />
             <Route path="/retailers/:id" element={<RetailerPage />} />
             <Route path="/retailers/:id/edit" element={<RetailerFormPage />} />
+            <Route path="/orders" element={<OrdersPage />} />
             <Route path="/orders/new" element={<PlaceOrderPage />} />
+            <Route path="/orders/:id" element={<OrderPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

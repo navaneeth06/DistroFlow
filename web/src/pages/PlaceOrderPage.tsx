@@ -86,15 +86,20 @@ function OrderForm({ retailer }: { retailer: Retailer }) {
           <dt>Total</dt>
           <dd className="grand">{formatMoney(placed.total)}</dd>
         </dl>
-        <button
-          className="secondary"
-          onClick={() => {
-            setPlaced(null)
-            setQuantities({})
-          }}
-        >
-          Place another order for {retailer.name}
-        </button>
+        <div className="actions">
+          <Link className="button" to={`/orders/${placed.id}`}>
+            View order
+          </Link>
+          <button
+            className="secondary"
+            onClick={() => {
+              setPlaced(null)
+              setQuantities({})
+            }}
+          >
+            Place another order for {retailer.name}
+          </button>
+        </div>
       </div>
     )
   }
