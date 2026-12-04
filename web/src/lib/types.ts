@@ -1,0 +1,84 @@
+export type Paged<T> = {
+  items: T[]
+  page: number
+  pageSize: number
+  totalCount: number
+}
+
+export type Product = {
+  id: string
+  sku: string
+  name: string
+  description: string | null
+  unit: string
+  isActive: boolean
+}
+
+export type PriceList = {
+  id: string
+  name: string
+  createdAtUtc: string
+}
+
+export type PriceListItem = {
+  productId: string
+  sku: string
+  productName: string
+  unit: string
+  price: number
+}
+
+export type PriceListDetails = PriceList & {
+  items: PriceListItem[]
+}
+
+export type Retailer = {
+  id: string
+  code: string
+  name: string
+  phone: string
+  email: string | null
+  address: string | null
+  priceListId: string
+  creditLimit: number
+  paymentTermsDays: number
+  hasOrderLink: boolean
+  orderLinkCreatedAtUtc: string | null
+}
+
+export type Order = {
+  id: string
+  orderNumber: string
+  retailerId: string
+  status: string
+  subtotal: number
+  discountTotal: number
+  total: number
+  placedAtUtc: string
+}
+
+export type OrderLine = {
+  productId: string
+  sku: string
+  productName: string
+  unit: string
+  quantity: number
+  freeQuantity: number
+  unitPrice: number
+  discountAmount: number
+  lineTotal: number
+}
+
+export type OrderDetails = Order & {
+  lines: OrderLine[]
+}
+
+export type Employee = {
+  id: string
+  fullName: string
+  email: string | null
+  phone: string | null
+  employeeCode: string | null
+  status: 'Active' | 'Deactivated' | 'Anonymised'
+  roles: string[]
+}
