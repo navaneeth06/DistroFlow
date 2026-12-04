@@ -344,3 +344,30 @@ a.button:hover {
   gap: 16px;
   margin-top: 4px;
 }
+
+.inline-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.inline-form .error {
+  margin: 0;
+}
+
+.set-price {
+  margin-bottom: 16px;
+}
+
+.set-price select {
+  min-width: 280px;
+}
+
+.set-price input {
+  width: 120px;
+}
+
+.breadcrumb {
+  margin: 0 0 4px;
+  color: var(--muted);
+}
