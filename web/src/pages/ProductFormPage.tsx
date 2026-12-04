@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import BackLink from '../components/BackLink'
+import ProductImagePanel from '../components/ProductImagePanel'
 import { errorMessage, request } from '../lib/api'
 import type { Product } from '../lib/types'
 import { units } from '../lib/units'
@@ -35,7 +36,12 @@ export default function ProductFormPage() {
         category: data.category ?? '',
       }
     : empty
-  return <ProductForm id={id} initial={initial} />
+  return (
+    <>
+      <ProductForm id={id} initial={initial} />
+      {data && <ProductImagePanel productId={data.id} name={data.name} imageUrl={data.imageUrl} />}
+    </>
+  )
 }
 
 function ProductForm({ id, initial }: { id?: string; initial: ProductInput }) {
@@ -68,6 +74,7 @@ function ProductForm({ id, initial }: { id?: string; initial: ProductInput }) {
         <div>
           <BackLink to="/products">Back to products</BackLink>
           <h1>{id ? 'Edit product' : 'New product'}</h1>
+          {!id && <p className="subtitle">You can add a photo after saving.</p>}
         </div>
       </div>
       <form className="panel form" onSubmit={handleSubmit}>

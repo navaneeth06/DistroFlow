@@ -33,3 +33,19 @@ describe('request', () => {
     await expect(request('/shop/products', { token: 'shop-token' })).rejects.toThrow('Is the API running?')
   })
 })
+
+describe('request with a file', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('sends FormData as is and leaves Content-Type to the browser', async () => {
+    const fetchMock = vi.fn(async () => Response.json({ id: '1' }))
+    vi.stubGlobal('fetch', fetchMock)
+    const form = new FormData()
+
+    await request('/products/1/image', { method: 'PUT', body: form, token: 'shop-token' })
+
+    const init = (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1]
+    expect(init.body).toBe(form)
+    expect(init.headers).not.toHaveProperty('Content-Type')
+  })
+})

@@ -42,7 +42,14 @@ type RequestOptions = {
 
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const headers: Record<string, string> = { ...options.headers }
-  if (options.body !== undefined) headers['Content-Type'] = 'application/json'
+  let body: BodyInit | undefined
+  if (options.body instanceof FormData) {
+    // No Content-Type here: the browser adds it with the multipart boundary.
+    body = options.body
+  } else if (options.body !== undefined) {
+    headers['Content-Type'] = 'application/json'
+    body = JSON.stringify(options.body)
+  }
 
   const session = options.token ? null : loadSession()
   const token = options.token ?? session?.token
@@ -51,7 +58,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   const response = await fetch(`/api/v1${path}`, {
     method: options.method ?? 'GET',
     headers,
-    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    body,
   })
 
   // A rejected token means the session is over, so send the user back to sign in.

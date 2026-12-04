@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
 import { hasAnyRole, Roles } from '../auth/roles'
 import Pager from '../components/Pager'
+import ProductThumb from '../components/ProductThumb'
 import SearchBox from '../components/SearchBox'
 import { errorMessage, request } from '../lib/api'
 import type { Paged, Product } from '../lib/types'
@@ -70,7 +71,12 @@ export default function ProductsPage() {
               {data.items.map(p => (
                 <tr key={p.id}>
                   <td className="code">{p.sku}</td>
-                  <td>{isAdmin ? <Link to={`/products/${p.id}/edit`}>{p.name}</Link> : p.name}</td>
+                  <td>
+                    <div className="product-cell">
+                      <ProductThumb name={p.name} imageUrl={p.imageUrl} />
+                      {isAdmin ? <Link to={`/products/${p.id}/edit`}>{p.name}</Link> : p.name}
+                    </div>
+                  </td>
                   <td>{p.brand ?? '—'}</td>
                   <td>{p.category ?? '—'}</td>
                   <td>{p.unit}</td>

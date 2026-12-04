@@ -7,6 +7,7 @@ export default defineConfig({
     // Same origin in dev, so the API needs no CORS setup.
     proxy: {
       '/api': 'http://localhost:5035',
+      '/media': 'http://localhost:5035',
     },
   },
 })

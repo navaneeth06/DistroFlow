@@ -13,6 +13,7 @@ export type Product = {
   unit: string
   brand: string | null
   category: string | null
+  imageUrl: string | null
   isActive: boolean
 }
 
