@@ -31,6 +31,12 @@ public class RetailerConfiguration : IEntityTypeConfiguration<Retailer>
         builder.HasIndex(r => new { r.TenantId, r.Code }).IsUnique();
         builder.HasIndex(r => new { r.TenantId, r.Name });
 
+        // GIN trigram index for search by name, code or phone.
+        builder.HasIndex(r => new { r.Name, r.Code, r.Phone })
+            .HasMethod("gin")
+            .HasOperators("gin_trgm_ops", "gin_trgm_ops", "gin_trgm_ops")
+            .HasDatabaseName("IX_Retailers_Search");
+
         // Opening a link finds the retailer by this hash, across all distributors.
         builder.HasIndex(r => r.OrderLinkTokenHash).IsUnique();
 

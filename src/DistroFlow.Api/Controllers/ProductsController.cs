@@ -22,7 +22,7 @@ public class ProductsController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> List([FromQuery] PageRequest request, CancellationToken cancellationToken) =>
+    public async Task<IActionResult> List([FromQuery] SearchPageRequest request, CancellationToken cancellationToken) =>
         Ok(await _productService.ListAsync(request, cancellationToken));
 
     [HttpGet("{id:guid}")]

@@ -6,7 +6,7 @@ namespace DistroFlow.Application.Interfaces.Services;
 
 public interface IRetailerService
 {
-    Task<PagedResult<RetailerResponse>> ListAsync(PageRequest request, CancellationToken cancellationToken = default);
+    Task<PagedResult<RetailerResponse>> ListAsync(SearchPageRequest request, CancellationToken cancellationToken = default);
 
     Task<Result<RetailerResponse>> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
 

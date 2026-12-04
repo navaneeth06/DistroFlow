@@ -27,10 +27,11 @@ public class ProductService : IProductService
     }
 
     public async Task<PagedResult<ProductResponse>> ListAsync(
-        PageRequest request,
+        SearchPageRequest request,
         CancellationToken cancellationToken = default)
     {
-        var products = await _productRepository.ListAsync(request.Page, request.PageSize, cancellationToken);
+        var products = await _productRepository.ListAsync(
+            request.Search.NullIfBlank(), request.Page, request.PageSize, cancellationToken);
         return products.Map(MapToResponse);
     }
 

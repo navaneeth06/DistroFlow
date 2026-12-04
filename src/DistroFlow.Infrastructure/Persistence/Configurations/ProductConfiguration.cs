@@ -23,6 +23,12 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.HasIndex(p => new { p.TenantId, p.Sku }).IsUnique();
         builder.HasIndex(p => new { p.TenantId, p.Name });
 
+        // GIN trigram index for search by name or SKU; a B-tree can't serve '%term%'.
+        builder.HasIndex(p => new { p.Name, p.Sku })
+            .HasMethod("gin")
+            .HasOperators("gin_trgm_ops", "gin_trgm_ops")
+            .HasDatabaseName("IX_Products_Search");
+
         builder.ToTable(table => table.HasCheckConstraint(
             "CK_Products_Unit",
             "\"Unit\" IN ('PCS', 'BOX', 'KG', 'LTR')"));

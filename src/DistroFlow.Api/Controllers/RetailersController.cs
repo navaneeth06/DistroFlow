@@ -26,7 +26,7 @@ public class RetailersController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> List([FromQuery] PageRequest request, CancellationToken cancellationToken) =>
+    public async Task<IActionResult> List([FromQuery] SearchPageRequest request, CancellationToken cancellationToken) =>
         Ok(await _retailerService.ListAsync(request, cancellationToken));
 
     [HttpGet("{id:guid}")]

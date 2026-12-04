@@ -20,6 +20,7 @@ namespace DistroFlow.Infrastructure.Persistence.Migrations
                 .HasAnnotation("ProductVersion", "10.0.14")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
+            NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "pg_trgm");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
             modelBuilder.Entity("DistroFlow.Domain.Entities.Employee", b =>
@@ -307,6 +308,12 @@ namespace DistroFlow.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Name", "Sku")
+                        .HasDatabaseName("IX_Products_Search");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Name", "Sku"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("Name", "Sku"), new[] { "gin_trgm_ops", "gin_trgm_ops" });
+
                     b.HasIndex("TenantId", "Name");
 
                     b.HasIndex("TenantId", "Sku")
@@ -384,6 +391,12 @@ namespace DistroFlow.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.HasIndex("TenantId", "Name");
+
+                    b.HasIndex("Name", "Code", "Phone")
+                        .HasDatabaseName("IX_Retailers_Search");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Name", "Code", "Phone"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("Name", "Code", "Phone"), new[] { "gin_trgm_ops", "gin_trgm_ops", "gin_trgm_ops" });
 
                     b.ToTable("Retailers", t =>
                         {

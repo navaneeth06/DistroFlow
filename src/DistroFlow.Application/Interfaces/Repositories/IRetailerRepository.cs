@@ -7,7 +7,11 @@ public interface IRetailerRepository
 {
     void Add(Retailer retailer);
 
-    Task<PagedResult<Retailer>> ListAsync(int page, int pageSize, CancellationToken cancellationToken = default);
+    Task<PagedResult<Retailer>> ListAsync(
+        string? search,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default);
 
     // Tracked, for changes saved with IUnitOfWork.
     Task<Retailer?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);

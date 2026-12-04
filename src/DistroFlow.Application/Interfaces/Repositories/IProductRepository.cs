@@ -7,7 +7,11 @@ public interface IProductRepository
 {
     void Add(Product product);
 
-    Task<PagedResult<Product>> ListAsync(int page, int pageSize, CancellationToken cancellationToken = default);
+    Task<PagedResult<Product>> ListAsync(
+        string? search,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default);
 
     // Tracked, for changes saved with IUnitOfWork.
     Task<Product?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
