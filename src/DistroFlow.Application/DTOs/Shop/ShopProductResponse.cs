@@ -13,6 +13,8 @@ public class ShopProductResponse
 
     public string Unit { get; set; } = string.Empty;
 
+    public string? ImageUrl { get; set; }
+
     public decimal Price { get; set; }
 
     public IReadOnlyList<ShopOfferResponse> Offers { get; set; } = [];

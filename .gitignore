@@ -5,7 +5,10 @@
 
 # dotenv files
 .env
-
+docs
+.claude
+CLAUDE.md
+README.md
 # User-specific files
 *.rsuser
 *.suo
@@ -480,3 +483,6 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Uploaded files in local dev
+src/DistroFlow.Api/storage/

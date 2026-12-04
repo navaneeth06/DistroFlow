@@ -19,6 +19,8 @@ public class Product
 
     public string? Category { get; set; }
 
+    public string? ImageKey { get; set; }
+
     // Inactive products stay in history but can't be ordered.
     public bool IsActive { get; private set; } = true;
 

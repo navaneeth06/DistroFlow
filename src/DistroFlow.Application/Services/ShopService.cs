@@ -6,6 +6,7 @@ using DistroFlow.Application.Errors;
 using DistroFlow.Application.Interfaces.Identity;
 using DistroFlow.Application.Interfaces.Repositories;
 using DistroFlow.Application.Interfaces.Services;
+using DistroFlow.Application.Interfaces.Storage;
 
 namespace DistroFlow.Application.Services;
 
@@ -17,6 +18,7 @@ public class ShopService : IShopService
     private readonly ISchemeRepository _schemeRepository;
     private readonly IOrderService _orderService;
     private readonly ITokenService _tokenService;
+    private readonly IFileStorage _fileStorage;
 
     public ShopService(
         IRetailerRepository retailerRepository,
@@ -24,7 +26,8 @@ public class ShopService : IShopService
         IPriceListRepository priceListRepository,
         ISchemeRepository schemeRepository,
         IOrderService orderService,
-        ITokenService tokenService)
+        ITokenService tokenService,
+        IFileStorage fileStorage)
     {
         _retailerRepository = retailerRepository;
         _tenantRepository = tenantRepository;
@@ -32,6 +35,7 @@ public class ShopService : IShopService
         _schemeRepository = schemeRepository;
         _orderService = orderService;
         _tokenService = tokenService;
+        _fileStorage = fileStorage;
     }
 
     // Swaps the link's token for a short-lived JWT. From then on the tenant comes from the JWT, as everywhere else.
@@ -84,6 +88,7 @@ public class ShopService : IShopService
                 Name = i.Product.Name,
                 Description = i.Product.Description,
                 Unit = i.Product.Unit,
+                ImageUrl = i.Product.ImageKey is null ? null : _fileStorage.GetUrl(i.Product.ImageKey),
                 Price = i.Price,
                 Offers = offersByProduct[i.ProductId]
                     .Select(s => new ShopOfferResponse

@@ -16,6 +16,8 @@ public class ProductResponse
 
     public string? Category { get; set; }
 
+    public string? ImageUrl { get; set; }
+
     public bool IsActive { get; set; }
 
     public DateTime CreatedAtUtc { get; set; }

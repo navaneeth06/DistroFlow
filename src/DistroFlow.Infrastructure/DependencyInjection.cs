@@ -3,9 +3,11 @@ using DistroFlow.Application.Interfaces.Identity;
 using DistroFlow.Infrastructure.Email;
 using DistroFlow.Application.Interfaces.Persistence;
 using DistroFlow.Application.Interfaces.Repositories;
+using DistroFlow.Application.Interfaces.Storage;
 using DistroFlow.Infrastructure.Identity;
 using DistroFlow.Infrastructure.Persistence;
 using DistroFlow.Infrastructure.Repositories;
+using DistroFlow.Infrastructure.Storage;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -23,8 +25,20 @@ public static class DependencyInjection
         services.AddIdentityServices();
         services.AddTokenIssuing(configuration);
         services.AddEmail(configuration);
+        services.AddFileStorage(configuration);
 
         return services;
+    }
+
+    private static void AddFileStorage(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<FileStorageOptions>()
+            .Bind(configuration.GetSection(FileStorageOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        services.AddSingleton<LocalFileStorage>();
+        services.AddSingleton<IFileStorage>(sp => sp.GetRequiredService<LocalFileStorage>());
     }
 
     private static void AddEmail(this IServiceCollection services, IConfiguration configuration)

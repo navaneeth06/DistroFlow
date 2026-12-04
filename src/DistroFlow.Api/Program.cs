@@ -1,6 +1,8 @@
 using DistroFlow.Api.Extensions;
 using DistroFlow.Application;
 using DistroFlow.Infrastructure;
+using DistroFlow.Infrastructure.Storage;
+using Microsoft.Extensions.FileProviders;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Serilog;
 
@@ -35,6 +37,19 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+
+// Uploaded images. Public on purpose so <img> tags work without a token; the random file names
+// can't be guessed or listed. Its own branch, so a missing file is a plain 404 and never reaches auth.
+app.Map(LocalFileStorage.UrlPath, media => media.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new PhysicalFileProvider(app.Services.GetRequiredService<LocalFileStorage>().RootPath),
+    OnPrepareResponse = context =>
+    {
+        // A name never changes content, so browsers may cache it for a year.
+        context.Context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+        context.Context.Response.Headers.XContentTypeOptions = "nosniff";
+    }
+}));
 
 app.UseRateLimiter();
 

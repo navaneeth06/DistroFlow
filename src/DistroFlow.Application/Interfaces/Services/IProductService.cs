@@ -22,4 +22,9 @@ public interface IProductService
         Guid id,
         ProductRequest request,
         CancellationToken cancellationToken = default);
+
+    // Replaces any existing image.
+    Task<Result<ProductResponse>> SetImageAsync(Guid id, byte[] content, CancellationToken cancellationToken = default);
+
+    Task<Result<ProductResponse>> RemoveImageAsync(Guid id, CancellationToken cancellationToken = default);
 }

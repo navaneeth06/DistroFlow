@@ -6,6 +6,7 @@ using DistroFlow.Application.Interfaces.Identity;
 using DistroFlow.Application.Interfaces.Persistence;
 using DistroFlow.Application.Interfaces.Repositories;
 using DistroFlow.Application.Interfaces.Services;
+using DistroFlow.Application.Interfaces.Storage;
 using DistroFlow.Domain.Entities;
 
 namespace DistroFlow.Application.Services;
@@ -15,15 +16,18 @@ public class ProductService : IProductService
     private readonly IProductRepository _productRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICurrentTenant _currentTenant;
+    private readonly IFileStorage _fileStorage;
 
     public ProductService(
         IProductRepository productRepository,
         IUnitOfWork unitOfWork,
-        ICurrentTenant currentTenant)
+        ICurrentTenant currentTenant,
+        IFileStorage fileStorage)
     {
         _productRepository = productRepository;
         _unitOfWork = unitOfWork;
         _currentTenant = currentTenant;
+        _fileStorage = fileStorage;
     }
 
     public async Task<PagedResult<ProductResponse>> ListAsync(
@@ -92,6 +96,54 @@ public class ProductService : IProductService
         return MapToResponse(product);
     }
 
+    public async Task<Result<ProductResponse>> SetImageAsync(
+        Guid id,
+        byte[] content,
+        CancellationToken cancellationToken = default)
+    {
+        if (content.Length == 0)
+            return ProductErrors.ImageMissing;
+        if (content.Length > ImageFiles.MaxBytes)
+            return ProductErrors.ImageTooLarge;
+
+        var extension = ImageFiles.DetectExtension(content);
+        if (extension is null)
+            return ProductErrors.ImageNotSupported;
+
+        var product = await _productRepository.GetByIdAsync(id, cancellationToken);
+        if (product is null)
+            return ProductErrors.NotFound;
+
+        var oldKey = product.ImageKey;
+        product.ImageKey = await _fileStorage.SaveAsync(content, extension, cancellationToken);
+        product.UpdatedAtUtc = DateTime.UtcNow;
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        // Delete only after the save, so the product never points at a missing file.
+        if (oldKey is not null)
+            await _fileStorage.DeleteAsync(oldKey, cancellationToken);
+
+        return MapToResponse(product);
+    }
+
+    public async Task<Result<ProductResponse>> RemoveImageAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var product = await _productRepository.GetByIdAsync(id, cancellationToken);
+        if (product is null)
+            return ProductErrors.NotFound;
+
+        var oldKey = product.ImageKey;
+        if (oldKey is null)
+            return MapToResponse(product);
+
+        product.ImageKey = null;
+        product.UpdatedAtUtc = DateTime.UtcNow;
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        await _fileStorage.DeleteAsync(oldKey, cancellationToken);
+
+        return MapToResponse(product);
+    }
+
     private static void Apply(ProductRequest request, Product product)
     {
         product.Sku = request.Sku.Trim().ToUpperInvariant();
@@ -117,7 +169,7 @@ public class ProductService : IProductService
         return MapToResponse(product);
     }
 
-    private static ProductResponse MapToResponse(Product product) => new()
+    private ProductResponse MapToResponse(Product product) => new()
     {
         Id = product.Id,
         Sku = product.Sku,
@@ -126,6 +178,7 @@ public class ProductService : IProductService
         Unit = product.Unit,
         Brand = product.Brand,
         Category = product.Category,
+        ImageUrl = product.ImageKey is null ? null : _fileStorage.GetUrl(product.ImageKey),
         IsActive = product.IsActive,
         CreatedAtUtc = product.CreatedAtUtc,
         UpdatedAtUtc = product.UpdatedAtUtc
