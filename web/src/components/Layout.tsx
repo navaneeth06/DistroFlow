@@ -13,7 +13,11 @@ export default function Layout() {
           <NavLink to="/price-lists">Price lists</NavLink>
         </nav>
         <div className="right">
-          <span>{session?.roles.join(', ')}</span>
+          {session?.roles.map(role => (
+            <span key={role} className="badge">
+              {role}
+            </span>
+          ))}
           <button className="secondary" onClick={signOut}>
             Sign out
           </button>

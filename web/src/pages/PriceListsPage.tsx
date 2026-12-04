@@ -32,8 +32,11 @@ export default function PriceListsPage() {
 
   return (
     <>
-      <div className="toolbar">
-        <h1>Price lists</h1>
+      <div className="page-header">
+        <div>
+          <h1>Price lists</h1>
+          <p className="subtitle">Each retailer buys at the prices on their list.</p>
+        </div>
         <span className="spacer" />
         {isAdmin && (
           <form className="inline-form" onSubmit={handleCreate}>
@@ -44,7 +47,7 @@ export default function PriceListsPage() {
       </div>
       {(error || createError) && <p className="error">{error || createError}</p>}
       {data && (
-        <>
+        <div className="card">
           <table>
             <thead>
               <tr>
@@ -61,7 +64,7 @@ export default function PriceListsPage() {
               ))}
               {data.items.length === 0 && (
                 <tr>
-                  <td className="muted">No price lists yet.</td>
+                  <td className="empty">No price lists yet.</td>
                 </tr>
               )}
             </tbody>
@@ -72,7 +75,7 @@ export default function PriceListsPage() {
             totalCount={data.totalCount}
             onChange={next => setParams({ page: String(next) })}
           />
-        </>
+        </div>
       )}
     </>
   )

@@ -29,47 +29,54 @@ export default function PriceListPage() {
 
   return (
     <>
-      <p className="breadcrumb">
-        <Link to="/price-lists">Price lists</Link> /
-      </p>
-      <h1>{data.name}</h1>
+      <div className="page-header">
+        <div>
+          <p className="breadcrumb">
+            <Link to="/price-lists">Price lists</Link> /
+          </p>
+          <h1>{data.name}</h1>
+          <p className="subtitle">{data.items.length} products priced</p>
+        </div>
+      </div>
       {isAdmin && <SetPriceForm priceListId={data.id} onSaved={reload} />}
       {actionError && <p className="error">{actionError}</p>}
-      <table>
-        <thead>
-          <tr>
-            <th>SKU</th>
-            <th>Product</th>
-            <th>Unit</th>
-            <th className="num">Price</th>
-            {isAdmin && <th />}
-          </tr>
-        </thead>
-        <tbody>
-          {data.items.map(item => (
-            <tr key={item.productId}>
-              <td>{item.sku}</td>
-              <td>{item.productName}</td>
-              <td>{item.unit}</td>
-              <td className="num">{formatMoney(item.price)}</td>
-              {isAdmin && (
-                <td className="row-actions">
-                  <button className="link" onClick={() => removePrice(item.productId)}>
-                    Remove
-                  </button>
-                </td>
-              )}
-            </tr>
-          ))}
-          {data.items.length === 0 && (
+      <div className="card">
+        <table>
+          <thead>
             <tr>
-              <td colSpan={isAdmin ? 5 : 4} className="muted">
-                No prices yet. Products without a price here can't be ordered by retailers on this list.
-              </td>
+              <th>SKU</th>
+              <th>Product</th>
+              <th>Unit</th>
+              <th className="num">Price</th>
+              {isAdmin && <th />}
             </tr>
-          )}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {data.items.map(item => (
+              <tr key={item.productId}>
+                <td className="code">{item.sku}</td>
+                <td>{item.productName}</td>
+                <td>{item.unit}</td>
+                <td className="num">{formatMoney(item.price)}</td>
+                {isAdmin && (
+                  <td className="row-actions">
+                    <button className="link" onClick={() => removePrice(item.productId)}>
+                      Remove
+                    </button>
+                  </td>
+                )}
+              </tr>
+            ))}
+            {data.items.length === 0 && (
+              <tr>
+                <td colSpan={isAdmin ? 5 : 4} className="empty">
+                  No prices yet. Products without a price here can't be ordered by retailers on this list.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
     </>
   )
 }

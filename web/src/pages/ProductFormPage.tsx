@@ -54,7 +54,14 @@ function ProductForm({ id, initial }: { id?: string; initial: ProductInput }) {
 
   return (
     <>
-      <h1>{id ? 'Edit product' : 'New product'}</h1>
+      <div className="page-header">
+        <div>
+          <p className="breadcrumb">
+            <Link to="/products">Products</Link> /
+          </p>
+          <h1>{id ? 'Edit product' : 'New product'}</h1>
+        </div>
+      </div>
       <form className="panel form" onSubmit={handleSubmit}>
         <label>
           <span>SKU</span>

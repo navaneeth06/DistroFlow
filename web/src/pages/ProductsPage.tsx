@@ -29,8 +29,11 @@ export default function ProductsPage() {
 
   return (
     <>
-      <div className="toolbar">
-        <h1>Products</h1>
+      <div className="page-header">
+        <div>
+          <h1>Products</h1>
+          <p className="subtitle">{data ? `${data.totalCount} products in your catalogue` : 'Your catalogue'}</p>
+        </div>
         <span className="spacer" />
         {isAdmin && (
           <Link className="button" to="/products/new">
@@ -40,7 +43,7 @@ export default function ProductsPage() {
       </div>
       {(error || actionError) && <p className="error">{error || actionError}</p>}
       {data && (
-        <>
+        <div className="card">
           <table>
             <thead>
               <tr>
@@ -54,10 +57,12 @@ export default function ProductsPage() {
             <tbody>
               {data.items.map(p => (
                 <tr key={p.id}>
-                  <td>{p.sku}</td>
+                  <td className="code">{p.sku}</td>
                   <td>{p.name}</td>
                   <td>{p.unit}</td>
-                  <td className={p.isActive ? '' : 'muted'}>{p.isActive ? 'Active' : 'Inactive'}</td>
+                  <td>
+                    <span className={p.isActive ? 'badge ok' : 'badge'}>{p.isActive ? 'Active' : 'Inactive'}</span>
+                  </td>
                   {isAdmin && (
                     <td className="row-actions">
                       <Link to={`/products/${p.id}/edit`}>Edit</Link>
@@ -70,7 +75,7 @@ export default function ProductsPage() {
               ))}
               {data.items.length === 0 && (
                 <tr>
-                  <td colSpan={isAdmin ? 5 : 4} className="muted">
+                  <td colSpan={isAdmin ? 5 : 4} className="empty">
                     No products yet.
                   </td>
                 </tr>
@@ -83,7 +88,7 @@ export default function ProductsPage() {
             totalCount={data.totalCount}
             onChange={next => setParams({ page: String(next) })}
           />
-        </>
+        </div>
       )}
     </>
   )
