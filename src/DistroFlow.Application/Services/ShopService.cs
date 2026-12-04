@@ -1,6 +1,7 @@
 using DistroFlow.Application.Common;
 using DistroFlow.Application.DTOs.Common;
 using DistroFlow.Application.DTOs.Orders;
+using DistroFlow.Application.DTOs.Products;
 using DistroFlow.Application.DTOs.Shop;
 using DistroFlow.Application.Errors;
 using DistroFlow.Application.Interfaces.Identity;
@@ -64,9 +65,21 @@ public class ShopService : IShopService
         };
     }
 
+    public async Task<Result<CatalogueFacetsResponse>> GetFacetsAsync(
+        Guid retailerId,
+        CatalogueRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var retailer = await _retailerRepository.GetByIdReadOnlyAsync(retailerId, cancellationToken);
+        if (retailer is null)
+            return ShopErrors.RetailerNotFound;
+
+        return await _priceListRepository.GetActiveFacetsAsync(retailer.PriceListId, request.ToFilter(), cancellationToken);
+    }
+
     public async Task<Result<PagedResult<ShopProductResponse>>> ListProductsAsync(
         Guid retailerId,
-        SearchPageRequest request,
+        CatalogueRequest request,
         CancellationToken cancellationToken = default)
     {
         var retailer = await _retailerRepository.GetByIdReadOnlyAsync(retailerId, cancellationToken);
@@ -74,7 +87,7 @@ public class ShopService : IShopService
             return ShopErrors.RetailerNotFound;
 
         var items = await _priceListRepository.ListActiveItemsAsync(
-            retailer.PriceListId, request.Search.NullIfBlank(), request.Page, request.PageSize, cancellationToken);
+            retailer.PriceListId, request.ToFilter(), request.Page, request.PageSize, cancellationToken);
 
         // Offers only for the products on this page.
         var schemes = await _schemeRepository.ListValidForProductsAsync(
@@ -88,6 +101,8 @@ public class ShopService : IShopService
                 Name = i.Product.Name,
                 Description = i.Product.Description,
                 Unit = i.Product.Unit,
+                Brand = i.Product.Brand,
+                Category = i.Product.Category,
                 ImageUrl = i.Product.ImageKey is null ? null : _fileStorage.GetUrl(i.Product.ImageKey),
                 Price = i.Price,
                 Offers = offersByProduct[i.ProductId]

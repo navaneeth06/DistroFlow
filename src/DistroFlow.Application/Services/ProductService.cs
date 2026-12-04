@@ -31,13 +31,18 @@ public class ProductService : IProductService
     }
 
     public async Task<PagedResult<ProductResponse>> ListAsync(
-        SearchPageRequest request,
+        CatalogueRequest request,
         CancellationToken cancellationToken = default)
     {
         var products = await _productRepository.ListAsync(
-            request.Search.NullIfBlank(), request.Page, request.PageSize, cancellationToken);
+            request.ToFilter(), request.Page, request.PageSize, cancellationToken);
         return products.Map(MapToResponse);
     }
+
+    public Task<CatalogueFacetsResponse> GetFacetsAsync(
+        CatalogueRequest request,
+        CancellationToken cancellationToken = default) =>
+        _productRepository.GetFacetsAsync(request.ToFilter(), cancellationToken);
 
     public async Task<Result<ProductResponse>> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {

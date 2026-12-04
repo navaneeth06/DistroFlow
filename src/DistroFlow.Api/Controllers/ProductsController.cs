@@ -1,6 +1,5 @@
 using DistroFlow.Api.Extensions;
 using DistroFlow.Application.Common;
-using DistroFlow.Application.DTOs.Common;
 using DistroFlow.Application.DTOs.Products;
 using DistroFlow.Application.Interfaces.Services;
 using DistroFlow.Domain.Constants;
@@ -23,8 +22,12 @@ public class ProductsController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> List([FromQuery] SearchPageRequest request, CancellationToken cancellationToken) =>
+    public async Task<IActionResult> List([FromQuery] CatalogueRequest request, CancellationToken cancellationToken) =>
         Ok(await _productService.ListAsync(request, cancellationToken));
+
+    [HttpGet("facets")]
+    public async Task<IActionResult> Facets([FromQuery] CatalogueRequest request, CancellationToken cancellationToken) =>
+        Ok(await _productService.GetFacetsAsync(request, cancellationToken));
 
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken) =>

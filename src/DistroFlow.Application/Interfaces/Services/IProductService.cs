@@ -6,7 +6,9 @@ namespace DistroFlow.Application.Interfaces.Services;
 
 public interface IProductService
 {
-    Task<PagedResult<ProductResponse>> ListAsync(SearchPageRequest request, CancellationToken cancellationToken = default);
+    Task<PagedResult<ProductResponse>> ListAsync(CatalogueRequest request, CancellationToken cancellationToken = default);
+
+    Task<CatalogueFacetsResponse> GetFacetsAsync(CatalogueRequest request, CancellationToken cancellationToken = default);
 
     Task<Result<ProductResponse>> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
