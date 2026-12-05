@@ -214,6 +214,10 @@ input.search {
   gap: 12px;
 }
 
+.stock-panel {
+  margin-top: 16px;
+}
+
 .image-panel {
   display: flex;
   gap: 20px;

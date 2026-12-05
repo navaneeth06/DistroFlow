@@ -16,6 +16,9 @@ export type Product = {
   brand: string | null
   category: string | null
   imageUrl: string | null
+  stockOnHand: number
+  stockReserved: number
+  stockAvailable: number
   isActive: boolean
 }
 

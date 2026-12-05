@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import BackLink from '../components/BackLink'
 import ImageUploadPanel from '../components/ImageUploadPanel'
 import ProductThumb from '../components/ProductThumb'
+import StockPanel from '../components/StockPanel'
 import { errorMessage, request } from '../lib/api'
 import type { Product } from '../lib/types'
 import { units } from '../lib/units'
@@ -40,6 +41,7 @@ export default function ProductFormPage() {
   return (
     <>
       <ProductForm id={id} initial={initial} />
+      {data && <StockPanel product={data} />}
       {data && (
         <ImageUploadPanel
           title="Photo"
