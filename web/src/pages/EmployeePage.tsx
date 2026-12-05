@@ -10,7 +10,7 @@ export default function EmployeePage() {
   const { id } = useParams()
   const location = useLocation()
   const { data: employee, error, reload } = useFetch<Employee>(`/employees/${id}`)
-  const justInvited = (location.state as { inviteEmailSent?: boolean } | null)?.inviteEmailSent
+  const justInvited = (location.state as { justInvited?: boolean } | null)?.justInvited
 
   if (error) return <p className="error">{error}</p>
   if (!employee) return <p className="muted">Loading…</p>
@@ -28,9 +28,8 @@ export default function EmployeePage() {
         </div>
       </div>
 
-      {justInvited === true && <p className="notice">Invite sent. They can sign in once they set a password.</p>}
-      {justInvited === false && (
-        <p className="alert">Employee added, but the invite email could not be sent. Use Resend invite below.</p>
+      {justInvited && (
+        <p className="notice">Invite email is on its way. They can sign in once they set a password.</p>
       )}
 
       {/* key: reset the forms after a reload so they show the saved values. */}
@@ -134,12 +133,8 @@ function AccessPanel({ employee, onChanged }: { employee: Employee; onChanged: (
     setError('')
     setMessage('')
     try {
-      const result = await request<{ inviteEmailSent?: boolean } | undefined>(`/employees/${employee.id}/${action}`, {
-        method: 'POST',
-      })
-      if (action === 'resend-invite') {
-        setMessage(result?.inviteEmailSent ? 'Invite email sent again.' : 'The email could not be sent. Try again later.')
-      }
+      await request(`/employees/${employee.id}/${action}`, { method: 'POST' })
+      if (action === 'resend-invite') setMessage('A new invite email is on its way.')
       onChanged()
     } catch (err) {
       setError(errorMessage(err))

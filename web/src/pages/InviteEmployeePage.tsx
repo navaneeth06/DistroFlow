@@ -6,8 +6,6 @@ import RoleCheckboxes from '../components/RoleCheckboxes'
 import { errorMessage, request } from '../lib/api'
 import type { Employee } from '../lib/types'
 
-type InviteResponse = { employee: Employee; inviteEmailSent: boolean }
-
 export default function InviteEmployeePage() {
   const navigate = useNavigate()
   const [fullName, setFullName] = useState('')
@@ -23,11 +21,11 @@ export default function InviteEmployeePage() {
     setError('')
     setSaving(true)
     try {
-      const result = await request<InviteResponse>('/employees', {
+      const employee = await request<Employee>('/employees', {
         method: 'POST',
         body: { fullName, email, phone: phone.trim() || null, employeeCode: employeeCode.trim() || null, roles },
       })
-      navigate(`/employees/${result.employee.id}`, { state: { inviteEmailSent: result.inviteEmailSent } })
+      navigate(`/employees/${employee.id}`, { state: { justInvited: true } })
     } catch (err) {
       setError(errorMessage(err))
       setSaving(false)
