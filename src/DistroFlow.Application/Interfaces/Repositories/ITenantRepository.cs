@@ -25,4 +25,9 @@ public interface ITenantRepository
     Task<int> NextOrderNumberAsync(
         Guid tenantId,
         CancellationToken cancellationToken = default);
+
+    // Same, for the invoice counter.
+    Task<int> NextInvoiceNumberAsync(
+        Guid tenantId,
+        CancellationToken cancellationToken = default);
 }

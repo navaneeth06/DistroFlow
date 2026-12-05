@@ -14,6 +14,7 @@ namespace DistroFlow.Application.Services;
 public class OrderService : IOrderService
 {
     private readonly IOrderRepository _orderRepository;
+    private readonly IInvoiceRepository _invoiceRepository;
     private readonly IRetailerRepository _retailerRepository;
     private readonly IProductRepository _productRepository;
     private readonly IPriceListRepository _priceListRepository;
@@ -24,6 +25,7 @@ public class OrderService : IOrderService
 
     public OrderService(
         IOrderRepository orderRepository,
+        IInvoiceRepository invoiceRepository,
         IRetailerRepository retailerRepository,
         IProductRepository productRepository,
         IPriceListRepository priceListRepository,
@@ -33,6 +35,7 @@ public class OrderService : IOrderService
         ICurrentTenant currentTenant)
     {
         _orderRepository = orderRepository;
+        _invoiceRepository = invoiceRepository;
         _retailerRepository = retailerRepository;
         _productRepository = productRepository;
         _priceListRepository = priceListRepository;
@@ -94,6 +97,9 @@ public class OrderService : IOrderService
             else if (next == OrderStatus.Dispatched)
                 await _productRepository.DeductStockAsync(line.ProductId, units, cancellationToken);
         }
+
+        if (next == OrderStatus.Dispatched)
+            await IssueInvoiceAsync(order, cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
 
@@ -169,6 +175,21 @@ public class OrderService : IOrderService
         await transaction.CommitAsync(cancellationToken);
 
         return MapToDetails(order);
+    }
+
+    // Same transaction as the dispatch: either the goods leave and are invoiced, or neither happens.
+    private async Task IssueInvoiceAsync(Order order, CancellationToken cancellationToken)
+    {
+        var retailer = await _retailerRepository.GetByIdReadOnlyAsync(order.RetailerId, cancellationToken)
+            ?? throw new InvalidOperationException($"Retailer {order.RetailerId} not found.");
+        var tenant = await _tenantRepository.GetByIdReadOnlyAsync(order.TenantId, cancellationToken)
+            ?? throw new InvalidOperationException($"Tenant {order.TenantId} not found.");
+
+        // Taken last, like the order number, to keep the tenant row locked for as short as possible.
+        var number = await _tenantRepository.NextInvoiceNumberAsync(order.TenantId, cancellationToken);
+
+        _invoiceRepository.Add(Invoice.Issue(order, number, tenant.InvoicePrefix, retailer.PaymentTermsDays, DateTime.UtcNow));
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
     }
 
     private static OrderResponse MapToResponse(Order order) => new()
