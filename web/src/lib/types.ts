@@ -105,3 +105,15 @@ export type CatalogueProduct = {
 export type FacetCount = { value: string; count: number }
 
 export type CatalogueFacets = { brands: FacetCount[]; categories: FacetCount[] }
+
+export type Tenant = {
+  id: string
+  name: string
+  email: string | null
+  phone: string | null
+  currencyCode: string
+  invoicePrefix: string
+  fiscalYearStartMonth: number
+  timeZoneId: string
+  logoUrl: string | null
+}

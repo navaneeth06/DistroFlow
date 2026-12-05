@@ -61,6 +61,23 @@ a:hover {
   height: 26px;
 }
 
+/* The distributor's own logo or name, next to ours. */
+.topbar .tenant {
+  display: flex;
+  align-items: center;
+  margin-left: -16px;
+  padding-left: 16px;
+  border-left: 1px solid var(--border);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.topbar .tenant img {
+  max-height: 32px;
+  max-width: 140px;
+  object-fit: contain;
+}
+
 .topbar nav {
   display: flex;
   gap: 24px;
@@ -207,6 +224,30 @@ input.search {
 
 .image-panel h2 {
   margin-top: 0;
+}
+
+.panel > h2:first-child {
+  margin-top: 0;
+}
+
+.logo-preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 160px;
+  height: 96px;
+  padding: 8px;
+  object-fit: contain;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.logo-empty {
+  color: var(--muted);
+  font-size: 13px;
+  background: var(--bg);
 }
 
 /* Tables */
@@ -784,6 +825,13 @@ a.code-link {
 
 .shop-distributor {
   font-weight: 600;
+}
+
+.shop-distributor img {
+  display: block;
+  max-height: 36px;
+  max-width: 180px;
+  object-fit: contain;
 }
 
 .shop-powered {

@@ -1,21 +1,31 @@
 import { NavLink, Outlet } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
 import { hasAnyRole, Roles } from '../auth/roles'
+import type { Tenant } from '../lib/types'
+import { useFetch } from '../lib/useFetch'
+import type { TenantContext } from '../lib/useTenant'
 
 export default function Layout() {
   const { session, signOut } = useAuth()
   const isAdmin = hasAnyRole(session?.roles, Roles.Administrator)
+  const { data: tenant, reload: reloadTenant } = useFetch<Tenant>('/tenant')
 
   return (
     <>
       <header className="topbar">
         <img className="brand" src="/logo.png" alt="DistroFlow" />
+        {tenant && (
+          <span className="tenant">
+            {tenant.logoUrl ? <img src={tenant.logoUrl} alt={tenant.name} /> : tenant.name}
+          </span>
+        )}
         <nav>
           <NavLink to="/products">Products</NavLink>
           <NavLink to="/price-lists">Price lists</NavLink>
           <NavLink to="/retailers">Retailers</NavLink>
           <NavLink to="/orders">Orders</NavLink>
           {isAdmin && <NavLink to="/employees">Employees</NavLink>}
+          {isAdmin && <NavLink to="/settings">Settings</NavLink>}
         </nav>
         <div className="right">
           {session?.roles.map(role => (
@@ -29,7 +39,7 @@ export default function Layout() {
         </div>
       </header>
       <main className="page">
-        <Outlet />
+        <Outlet context={{ tenant, reloadTenant } satisfies TenantContext} />
       </main>
     </>
   )

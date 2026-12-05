@@ -7,7 +7,13 @@ import { formatMoney } from '../lib/money'
 import type { Order } from '../lib/types'
 import { useCart } from '../lib/useCart'
 
-type ShopSession = { accessToken: string; retailerId: string; retailerName: string; distributorName: string }
+type ShopSession = {
+  accessToken: string
+  retailerId: string
+  retailerName: string
+  distributorName: string
+  distributorLogoUrl: string | null
+}
 
 // Retailers have no login: the link itself is exchanged for a short-lived, retailer-only token.
 export default function ShopPage() {
@@ -53,17 +59,21 @@ export default function ShopPage() {
   }
 
   return (
-    <ShopFrame distributor={session.distributorName}>
+    <ShopFrame distributor={session.distributorName} logoUrl={session.distributorLogoUrl}>
       <Shop session={session} />
     </ShopFrame>
   )
 }
 
-function ShopFrame({ distributor, children }: { distributor?: string; children: ReactNode }) {
+type ShopFrameProps = { distributor?: string; logoUrl?: string | null; children: ReactNode }
+
+function ShopFrame({ distributor, logoUrl, children }: ShopFrameProps) {
   return (
     <div className="shop">
       <header className="shop-header">
-        <span className="shop-distributor">{distributor ?? ''}</span>
+        <span className="shop-distributor">
+          {logoUrl ? <img src={logoUrl} alt={distributor} /> : (distributor ?? '')}
+        </span>
         <span className="shop-powered">
           Ordering by <img src="/logo.png" alt="DistroFlow" />
         </span>
