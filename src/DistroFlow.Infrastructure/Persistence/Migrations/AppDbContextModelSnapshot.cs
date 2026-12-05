@@ -20,6 +20,7 @@ namespace DistroFlow.Infrastructure.Persistence.Migrations
                 .HasAnnotation("ProductVersion", "10.0.14")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
+            NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "pg_trgm");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
             modelBuilder.Entity("DistroFlow.Domain.Entities.Employee", b =>
@@ -274,12 +275,24 @@ namespace DistroFlow.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Brand")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Category")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Description")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("ImageKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
@@ -306,6 +319,16 @@ namespace DistroFlow.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Name", "Sku")
+                        .HasDatabaseName("IX_Products_Search");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Name", "Sku"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("Name", "Sku"), new[] { "gin_trgm_ops", "gin_trgm_ops" });
+
+                    b.HasIndex("TenantId", "Brand");
+
+                    b.HasIndex("TenantId", "Category");
 
                     b.HasIndex("TenantId", "Name");
 
@@ -384,6 +407,12 @@ namespace DistroFlow.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.HasIndex("TenantId", "Name");
+
+                    b.HasIndex("Name", "Code", "Phone")
+                        .HasDatabaseName("IX_Retailers_Search");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Name", "Code", "Phone"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("Name", "Code", "Phone"), new[] { "gin_trgm_ops", "gin_trgm_ops", "gin_trgm_ops" });
 
                     b.ToTable("Retailers", t =>
                         {

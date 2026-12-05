@@ -44,6 +44,8 @@ public class ApiIntegrationTestFactory
         // Every test request comes from the same "IP", so the real limit would trip other tests.
         builder.UseSetting("AuthRateLimit:PermitLimit", "10000");
 
+        builder.UseSetting("FileStorage:RootPath", MediaPath);
+
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<DbContextOptions<AppDbContext>>();
@@ -59,9 +61,14 @@ public class ApiIntegrationTestFactory
 
     public FakeEmailSender Emails { get; } = new();
 
+    public string MediaPath { get; } = Path.Combine(Path.GetTempPath(), "distroflow-tests", Guid.NewGuid().ToString("N"));
+
     public new async Task DisposeAsync()
     {
         await _postgres.DisposeAsync();
         await base.DisposeAsync();
+
+        if (Directory.Exists(MediaPath))
+            Directory.Delete(MediaPath, recursive: true);
     }
 }

@@ -31,6 +31,7 @@ public class ShopSessionTests : IClassFixture<ApiIntegrationTestFactory>
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var session = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("Raju Kirana Store", session.GetProperty("retailerName").GetString());
+        Assert.Equal(retailer, session.GetProperty("retailerId").GetGuid());
         Assert.Equal(admin.BusinessName, session.GetProperty("distributorName").GetString());
 
         var jwt = new JsonWebToken(session.GetProperty("accessToken").GetString());

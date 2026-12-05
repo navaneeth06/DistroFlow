@@ -1,24 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useParams } from 'react-router'
+import OrderBuilder from '../components/catalogue/OrderBuilder'
 import { ApiError, errorMessage, request } from '../lib/api'
-import { estimateSubtotal, orderLines, type Quantities } from '../lib/cart'
+import { cartLines } from '../lib/cart'
 import { formatMoney } from '../lib/money'
-import { describeOffer, type Offer } from '../lib/offers'
-import { plural } from '../lib/text'
 import type { Order } from '../lib/types'
-import { useFetch } from '../lib/useFetch'
+import { useCart } from '../lib/useCart'
 
-type ShopSession = { accessToken: string; retailerName: string; distributorName: string }
-
-type ShopProduct = {
-  productId: string
-  sku: string
-  name: string
-  description: string | null
-  unit: string
-  price: number
-  offers: Offer[]
-}
+type ShopSession = { accessToken: string; retailerId: string; retailerName: string; distributorName: string }
 
 // Retailers have no login: the link itself is exchanged for a short-lived, retailer-only token.
 export default function ShopPage() {
@@ -85,31 +74,21 @@ function ShopFrame({ distributor, children }: { distributor?: string; children: 
 }
 
 function Shop({ session }: { session: ShopSession }) {
-  const { data: products, error } = useFetch<ShopProduct[]>('/shop/products', session.accessToken)
-  const [quantities, setQuantities] = useState<Quantities>({})
+  // Saved per retailer, so a half-filled cart survives closing the tab. Not keyed by the link token: that is a secret.
+  const [cart, setCart] = useCart(`distroflow.cart.${session.retailerId}`)
   const [placed, setPlaced] = useState<Order | null>(null)
-  const [orderError, setOrderError] = useState('')
+  const [error, setError] = useState('')
   const [placing, setPlacing] = useState(false)
 
-  const lines = orderLines(quantities)
-
-  function setQuantity(productId: string, value: string) {
-    setQuantities(q => ({ ...q, [productId]: value }))
-  }
-
-  function step(productId: string, by: number) {
-    const next = Math.max(0, (Number(quantities[productId]) || 0) + by)
-    setQuantity(productId, next === 0 ? '' : String(next))
-  }
-
   async function placeOrder() {
-    setOrderError('')
+    setError('')
     setPlacing(true)
     try {
-      setPlaced(await request<Order>('/shop/orders', { method: 'POST', body: { lines }, token: session.accessToken }))
-      setQuantities({})
+      const body = { lines: cartLines(cart) }
+      setPlaced(await request<Order>('/shop/orders', { method: 'POST', body, token: session.accessToken }))
+      setCart({})
     } catch (err) {
-      setOrderError(
+      setError(
         err instanceof ApiError && err.status === 401
           ? 'Your session has ended. Reload the page to continue.'
           : errorMessage(err),
@@ -138,59 +117,18 @@ function Shop({ session }: { session: ShopSession }) {
     <>
       <div className="shop-greeting">
         <h1>Hello, {session.retailerName}</h1>
-        <p className="muted">Choose quantities and place your order. Offers are applied automatically.</p>
+        <p className="muted">Add what you need to the cart, then review and place your order. Offers apply automatically.</p>
       </div>
-
-      {error && <p className="alert">{error}</p>}
-      {!products && !error && <p className="muted">Loading products…</p>}
-      {products?.length === 0 && <p className="muted">No products are available to order right now.</p>}
-
-      <ul className="shop-list">
-        {products?.map(p => (
-          <li key={p.productId} className="shop-item">
-            <div className="shop-item-info">
-              <div className="shop-item-name">{p.name}</div>
-              <div className="muted shop-item-meta">
-                {p.sku} · {formatMoney(p.price)} per {p.unit}
-              </div>
-              {p.offers.map(offer => (
-                <span key={offer.name} className="offer">
-                  {describeOffer(offer)}
-                </span>
-              ))}
-            </div>
-            <div className="stepper">
-              <button type="button" className="secondary" onClick={() => step(p.productId, -1)} aria-label="Less">
-                −
-              </button>
-              <input
-                type="number"
-                min="0"
-                max="100000"
-                inputMode="numeric"
-                aria-label={`Quantity of ${p.name}`}
-                value={quantities[p.productId] ?? ''}
-                onChange={e => setQuantity(p.productId, e.target.value)}
-              />
-              <button type="button" className="secondary" onClick={() => step(p.productId, 1)} aria-label="More">
-                +
-              </button>
-            </div>
-          </li>
-        ))}
-      </ul>
-
-      {orderError && <p className="alert">{orderError}</p>}
-
-      <div className="shop-bar">
-        <div>
-          <div className="estimate">{formatMoney(estimateSubtotal(products ?? [], quantities))}</div>
-          <div className="muted">{plural(lines.length, 'item')} · before offers</div>
-        </div>
-        <button onClick={placeOrder} disabled={placing || lines.length === 0}>
-          {placing ? 'Placing…' : 'Place order'}
-        </button>
-      </div>
+      <OrderBuilder
+        productsPath="/shop/products"
+        facetsPath="/shop/facets"
+        token={session.accessToken}
+        cart={cart}
+        onCartChange={setCart}
+        onPlace={placeOrder}
+        placing={placing}
+        error={error}
+      />
     </>
   )
 }

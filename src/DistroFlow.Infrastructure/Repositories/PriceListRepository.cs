@@ -1,4 +1,5 @@
 using DistroFlow.Application.Common;
+using DistroFlow.Application.DTOs.Products;
 using DistroFlow.Application.Interfaces.Repositories;
 using DistroFlow.Domain.Entities;
 using DistroFlow.Infrastructure.Persistence;
@@ -49,4 +50,32 @@ public class PriceListRepository : IPriceListRepository
             .Include(p => p.Items)
             .ThenInclude(i => i.Product)
             .SingleOrDefaultAsync(p => p.Id == id, cancellationToken);
+
+    public Task<PagedResult<PriceListItem>> ListActiveItemsAsync(
+        Guid priceListId,
+        ProductFilter filter,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default)
+    {
+        var matching = _dbContext.Products.Matching(filter);
+
+        return _dbContext.PriceListItems
+            .AsNoTracking()
+            .Include(i => i.Product)
+            .Where(i => i.PriceListId == priceListId && i.Product.IsActive)
+            .Where(i => matching.Any(p => p.Id == i.ProductId))
+            .OrderBy(i => i.Product.Name)
+            .ThenBy(i => i.ProductId)
+            .ToPagedResultAsync(page, pageSize, cancellationToken);
+    }
+
+    public Task<CatalogueFacetsResponse> GetActiveFacetsAsync(
+        Guid priceListId,
+        ProductFilter filter,
+        CancellationToken cancellationToken = default) =>
+        _dbContext.Products
+            .AsNoTracking()
+            .Where(p => p.IsActive && _dbContext.PriceListItems.Any(i => i.PriceListId == priceListId && i.ProductId == p.Id))
+            .ToFacetsAsync(filter, cancellationToken);
 }

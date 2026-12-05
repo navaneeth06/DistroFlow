@@ -38,7 +38,7 @@ public class ShopOrderTests : IClassFixture<ApiIntegrationTestFactory>
 
         var products = await AsRetailer(shop).GetFromJsonAsync<JsonElement>("/api/v1/shop/products");
 
-        var product = Assert.Single(products.EnumerateArray());
+        var product = Assert.Single(products.GetProperty("items").EnumerateArray());
         Assert.Equal("SOAP-100G", product.GetProperty("sku").GetString());
         Assert.Equal(32m, product.GetProperty("price").GetDecimal());
         var offer = Assert.Single(product.GetProperty("offers").EnumerateArray());
@@ -114,9 +114,48 @@ public class ShopOrderTests : IClassFixture<ApiIntegrationTestFactory>
         Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
     }
 
+    [Fact]
+    public async Task A_retailer_cannot_see_another_retailers_prices_through_the_staff_catalogue()
+    {
+        var shop = await SetUpAsync();
+        var other = await CreateRetailerAsync(shop, "RET-002");
+
+        var response = await AsRetailer(shop).GetAsync($"/api/v1/retailers/{other}/catalogue");
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
     // Soap Rs 32 and Oil Rs 150 on a Retail price list; one retailer on it with a session token.
     private sealed record Shop(
         RegisteredDistributor Admin, Guid Soap, Guid Oil, Guid PriceList, Guid Retailer, string RetailerToken);
+
+    [Fact]
+    public async Task Shop_products_are_searched_and_paged_in_the_database()
+    {
+        var shop = await SetUpAsync();
+        var rice = await CreateProductAsync(shop, "RICE-5KG");
+        await SetPriceAsync(shop, shop.PriceList, rice, 520m);
+
+        var search = await AsRetailer(shop).GetFromJsonAsync<JsonElement>("/api/v1/shop/products?search=oil");
+        var page2 = await AsRetailer(shop).GetFromJsonAsync<JsonElement>("/api/v1/shop/products?page=2&pageSize=2");
+
+        Assert.Equal("OIL-1L", Assert.Single(search.GetProperty("items").EnumerateArray()).GetProperty("sku").GetString());
+        Assert.Equal(3, page2.GetProperty("totalCount").GetInt32());
+        Assert.Equal("SOAP-100G", Assert.Single(page2.GetProperty("items").EnumerateArray()).GetProperty("sku").GetString());
+    }
+
+    [Fact]
+    public async Task Search_does_not_reveal_products_missing_from_the_retailers_list()
+    {
+        var shop = await SetUpAsync();
+        var hidden = await CreateProductAsync(shop, "HIDDEN-1");
+        var wholesale = await PostForIdAsync(shop, "/api/v1/price-lists", new { name = "Wholesale" });
+        await SetPriceAsync(shop, wholesale, hidden, 10m);
+
+        var result = await AsRetailer(shop).GetFromJsonAsync<JsonElement>("/api/v1/shop/products?search=hidden");
+
+        Assert.Empty(result.GetProperty("items").EnumerateArray());
+    }
 
     private async Task<Shop> SetUpAsync(decimal creditLimit = 100_000m)
     {

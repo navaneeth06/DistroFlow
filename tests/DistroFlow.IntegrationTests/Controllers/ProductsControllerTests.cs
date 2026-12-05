@@ -29,7 +29,9 @@ public class ProductsControllerTests : IClassFixture<ApiIntegrationTestFactory>
             sku = "soap-100g",
             name = "  Lux Soap 100g ",
             description = "",
-            unit = ProductUnits.Piece
+            unit = ProductUnits.Piece,
+            brand = "",
+            category = "  Personal care "
         });
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
@@ -38,6 +40,8 @@ public class ProductsControllerTests : IClassFixture<ApiIntegrationTestFactory>
         Assert.Equal("Lux Soap 100g", product.GetProperty("name").GetString());
         Assert.Equal(JsonValueKind.Null, product.GetProperty("description").ValueKind);
         Assert.Equal("PCS", product.GetProperty("unit").GetString());
+        Assert.Equal(JsonValueKind.Null, product.GetProperty("brand").ValueKind);
+        Assert.Equal("Personal care", product.GetProperty("category").GetString());
         Assert.True(product.GetProperty("isActive").GetBoolean());
     }
 
@@ -127,6 +131,22 @@ public class ProductsControllerTests : IClassFixture<ApiIntegrationTestFactory>
         var admin = await TestAuth.RegisterAndLoginAsync(_anonymous);
 
         var response = await AsAdmin(admin).PostAsJsonAsync(ProductsUrl, new { sku, name, unit });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Brand_longer_than_100_characters_returns_400()
+    {
+        var admin = await TestAuth.RegisterAndLoginAsync(_anonymous);
+
+        var response = await AsAdmin(admin).PostAsJsonAsync(ProductsUrl, new
+        {
+            sku = "SOAP-1",
+            name = "Soap",
+            unit = ProductUnits.Piece,
+            brand = new string('a', 101)
+        });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
@@ -229,6 +249,60 @@ public class ProductsControllerTests : IClassFixture<ApiIntegrationTestFactory>
         var response = await _anonymous.GetAsync(ProductsUrl);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Search_matches_name_or_sku_ignoring_case()
+    {
+        var admin = await TestAuth.RegisterAndLoginAsync(_anonymous);
+        await CreateAsync(admin, "RICE-5KG", "Basmati Rice 5kg");
+        await CreateAsync(admin, "OIL-1L", "Sunflower Oil 1L");
+        await CreateAsync(admin, "SOAP-100", "Bath Soap");
+
+        var byName = await AsAdmin(admin).GetFromJsonAsync<JsonElement>($"{ProductsUrl}?search=rice");
+        var bySku = await AsAdmin(admin).GetFromJsonAsync<JsonElement>($"{ProductsUrl}?search=oil-1");
+        var blank = await AsAdmin(admin).GetFromJsonAsync<JsonElement>($"{ProductsUrl}?search=%20%20");
+
+        Assert.Equal("Basmati Rice 5kg", Assert.Single(byName.GetProperty("items").EnumerateArray()).GetProperty("name").GetString());
+        Assert.Equal("OIL-1L", Assert.Single(bySku.GetProperty("items").EnumerateArray()).GetProperty("sku").GetString());
+        Assert.Equal(3, blank.GetProperty("totalCount").GetInt32());
+    }
+
+    [Fact]
+    public async Task Search_treats_percent_and_underscore_as_plain_text()
+    {
+        var admin = await TestAuth.RegisterAndLoginAsync(_anonymous);
+        await CreateAsync(admin, "TEA-1", "Tea 50% extra");
+        await CreateAsync(admin, "TEA-2", "Tea 500g");
+
+        // Unescaped, "50%" would be a wildcard and match both.
+        var percent = await AsAdmin(admin).GetFromJsonAsync<JsonElement>($"{ProductsUrl}?search=50%25");
+        var underscore = await AsAdmin(admin).GetFromJsonAsync<JsonElement>($"{ProductsUrl}?search=tea_");
+
+        Assert.Equal("TEA-1", Assert.Single(percent.GetProperty("items").EnumerateArray()).GetProperty("sku").GetString());
+        Assert.Empty(underscore.GetProperty("items").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task Search_never_returns_another_distributors_products()
+    {
+        var a = await TestAuth.RegisterAndLoginAsync(_anonymous);
+        var b = await TestAuth.RegisterAndLoginAsync(_anonymous);
+        await CreateAsync(b, "RICE-1", "Rice of B");
+
+        var result = await AsAdmin(a).GetFromJsonAsync<JsonElement>($"{ProductsUrl}?search=rice");
+
+        Assert.Empty(result.GetProperty("items").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task Search_longer_than_100_characters_returns_400()
+    {
+        var admin = await TestAuth.RegisterAndLoginAsync(_anonymous);
+
+        var response = await AsAdmin(admin).GetAsync($"{ProductsUrl}?search={new string('a', 101)}");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
     private static object Request(string sku, string name) => new { sku, name, unit = ProductUnits.Piece };

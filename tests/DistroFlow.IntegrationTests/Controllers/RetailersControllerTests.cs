@@ -276,6 +276,44 @@ public class RetailersControllerTests : IClassFixture<ApiIntegrationTestFactory>
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
+    [Fact]
+    public async Task Search_matches_name_code_or_phone()
+    {
+        var admin = await TestAuth.RegisterAndLoginAsync(_anonymous);
+        var priceList = await CreatePriceListAsync(admin, "Retail");
+        await CreateRetailerAsync(admin, "SHOP-001", priceList, "Sri Krishna Stores");
+        await CreateRetailerAsync(admin, "SHOP-002", priceList, "Lakshmi Traders");
+        var withOtherPhone = await AsAdmin(admin).PostAsJsonAsync(RetailersUrl, new
+        {
+            code = "SHOP-003",
+            name = "Anand Mart",
+            phone = "+914712345678",
+            priceListId = priceList,
+            paymentTermsDays = 0
+        });
+        Assert.Equal(HttpStatusCode.Created, withOtherPhone.StatusCode);
+
+        var byName = await AsAdmin(admin).GetFromJsonAsync<JsonElement>($"{RetailersUrl}?search=krish");
+        var byCode = await AsAdmin(admin).GetFromJsonAsync<JsonElement>($"{RetailersUrl}?search=shop-002");
+        var byPhone = await AsAdmin(admin).GetFromJsonAsync<JsonElement>($"{RetailersUrl}?search=4712345");
+
+        Assert.Equal("Sri Krishna Stores", Assert.Single(byName.GetProperty("items").EnumerateArray()).GetProperty("name").GetString());
+        Assert.Equal("Lakshmi Traders", Assert.Single(byCode.GetProperty("items").EnumerateArray()).GetProperty("name").GetString());
+        Assert.Equal("Anand Mart", Assert.Single(byPhone.GetProperty("items").EnumerateArray()).GetProperty("name").GetString());
+    }
+
+    [Fact]
+    public async Task Search_never_returns_another_distributors_retailers()
+    {
+        var a = await TestAuth.RegisterAndLoginAsync(_anonymous);
+        var b = await TestAuth.RegisterAndLoginAsync(_anonymous);
+        await CreateRetailerAsync(b, "SHOP-B", await CreatePriceListAsync(b, "Retail"), "Krishna of B");
+
+        var result = await AsAdmin(a).GetFromJsonAsync<JsonElement>($"{RetailersUrl}?search=krishna");
+
+        Assert.Empty(result.GetProperty("items").EnumerateArray());
+    }
+
     private static object Request(string code, Guid priceListId, string name = "Test Store", int paymentTermsDays = 30) =>
         new { code, name, phone = "+919876543210", priceListId, paymentTermsDays };
 

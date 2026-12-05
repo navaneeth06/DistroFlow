@@ -1,5 +1,5 @@
 using DistroFlow.Api.Extensions;
-using DistroFlow.Application.DTOs.Common;
+using DistroFlow.Application.Common;
 using DistroFlow.Application.DTOs.Products;
 using DistroFlow.Application.Interfaces.Services;
 using DistroFlow.Domain.Constants;
@@ -22,8 +22,12 @@ public class ProductsController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> List([FromQuery] PageRequest request, CancellationToken cancellationToken) =>
+    public async Task<IActionResult> List([FromQuery] CatalogueRequest request, CancellationToken cancellationToken) =>
         Ok(await _productService.ListAsync(request, cancellationToken));
+
+    [HttpGet("facets")]
+    public async Task<IActionResult> Facets([FromQuery] CatalogueRequest request, CancellationToken cancellationToken) =>
+        Ok(await _productService.GetFacetsAsync(request, cancellationToken));
 
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken) =>
@@ -53,4 +57,23 @@ public class ProductsController : ControllerBase
     [Authorize(Roles = EmployeeRoles.Administrator)]
     public async Task<IActionResult> Deactivate(Guid id, CancellationToken cancellationToken) =>
         this.ToActionResult(await _productService.SetActiveAsync(id, isActive: false, cancellationToken));
+
+    // Multipart form with a "file" field. The size limit stops a huge body before it is buffered.
+    [HttpPut("{id:guid}/image")]
+    [Authorize(Roles = EmployeeRoles.Administrator)]
+    [RequestSizeLimit(2 * ImageFiles.MaxBytes)]
+    public async Task<IActionResult> UploadImage(Guid id, IFormFile? file, CancellationToken cancellationToken)
+    {
+        if (file is null)
+            return this.ToActionResult(await _productService.SetImageAsync(id, [], cancellationToken));
+
+        using var buffer = new MemoryStream();
+        await file.CopyToAsync(buffer, cancellationToken);
+        return this.ToActionResult(await _productService.SetImageAsync(id, buffer.ToArray(), cancellationToken));
+    }
+
+    [HttpDelete("{id:guid}/image")]
+    [Authorize(Roles = EmployeeRoles.Administrator)]
+    public async Task<IActionResult> RemoveImage(Guid id, CancellationToken cancellationToken) =>
+        this.ToActionResult(await _productService.RemoveImageAsync(id, cancellationToken));
 }

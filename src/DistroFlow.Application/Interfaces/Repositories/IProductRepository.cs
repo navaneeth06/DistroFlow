@@ -1,4 +1,5 @@
 using DistroFlow.Application.Common;
+using DistroFlow.Application.DTOs.Products;
 using DistroFlow.Domain.Entities;
 
 namespace DistroFlow.Application.Interfaces.Repositories;
@@ -7,7 +8,13 @@ public interface IProductRepository
 {
     void Add(Product product);
 
-    Task<PagedResult<Product>> ListAsync(int page, int pageSize, CancellationToken cancellationToken = default);
+    Task<PagedResult<Product>> ListAsync(
+        ProductFilter filter,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default);
+
+    Task<CatalogueFacetsResponse> GetFacetsAsync(ProductFilter filter, CancellationToken cancellationToken = default);
 
     // Tracked, for changes saved with IUnitOfWork.
     Task<Product?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);

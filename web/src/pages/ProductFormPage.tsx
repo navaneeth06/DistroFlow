@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import BackLink from '../components/BackLink'
+import ProductImagePanel from '../components/ProductImagePanel'
 import { errorMessage, request } from '../lib/api'
 import type { Product } from '../lib/types'
 import { units } from '../lib/units'
@@ -11,9 +12,11 @@ type ProductInput = {
   name: string
   description: string
   unit: string
+  brand: string
+  category: string
 }
 
-const empty: ProductInput = { sku: '', name: '', description: '', unit: 'PCS' }
+const empty: ProductInput = { sku: '', name: '', description: '', unit: 'PCS', brand: '', category: '' }
 
 export default function ProductFormPage() {
   const { id } = useParams()
@@ -24,9 +27,21 @@ export default function ProductFormPage() {
 
   // Render the form only once the product is loaded, so its fields start filled in.
   const initial = data
-    ? { sku: data.sku, name: data.name, description: data.description ?? '', unit: data.unit }
+    ? {
+        sku: data.sku,
+        name: data.name,
+        description: data.description ?? '',
+        unit: data.unit,
+        brand: data.brand ?? '',
+        category: data.category ?? '',
+      }
     : empty
-  return <ProductForm id={id} initial={initial} />
+  return (
+    <>
+      <ProductForm id={id} initial={initial} />
+      {data && <ProductImagePanel productId={data.id} name={data.name} imageUrl={data.imageUrl} />}
+    </>
+  )
 }
 
 function ProductForm({ id, initial }: { id?: string; initial: ProductInput }) {
@@ -59,6 +74,7 @@ function ProductForm({ id, initial }: { id?: string; initial: ProductInput }) {
         <div>
           <BackLink to="/products">Back to products</BackLink>
           <h1>{id ? 'Edit product' : 'New product'}</h1>
+          {!id && <p className="subtitle">You can add a photo after saving.</p>}
         </div>
       </div>
       <form className="panel form" onSubmit={handleSubmit}>
@@ -74,6 +90,16 @@ function ProductForm({ id, initial }: { id?: string; initial: ProductInput }) {
           <span>Description (optional)</span>
           <input value={form.description} onChange={e => update('description', e.target.value)} maxLength={1000} />
         </label>
+        <div className="row">
+          <label className="grow">
+            <span>Brand (optional)</span>
+            <input value={form.brand} onChange={e => update('brand', e.target.value)} maxLength={100} />
+          </label>
+          <label className="grow">
+            <span>Category (optional)</span>
+            <input value={form.category} onChange={e => update('category', e.target.value)} maxLength={100} />
+          </label>
+        </div>
         <label>
           <span>Unit</span>
           <select value={form.unit} onChange={e => update('unit', e.target.value)}>

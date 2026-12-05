@@ -1,10 +1,13 @@
 using DistroFlow.Application.Common;
+using DistroFlow.Application.DTOs.Common;
 using DistroFlow.Application.DTOs.Orders;
+using DistroFlow.Application.DTOs.Products;
 using DistroFlow.Application.DTOs.Shop;
 using DistroFlow.Application.Errors;
 using DistroFlow.Application.Interfaces.Identity;
 using DistroFlow.Application.Interfaces.Repositories;
 using DistroFlow.Application.Interfaces.Services;
+using DistroFlow.Application.Interfaces.Storage;
 
 namespace DistroFlow.Application.Services;
 
@@ -16,6 +19,7 @@ public class ShopService : IShopService
     private readonly ISchemeRepository _schemeRepository;
     private readonly IOrderService _orderService;
     private readonly ITokenService _tokenService;
+    private readonly IFileStorage _fileStorage;
 
     public ShopService(
         IRetailerRepository retailerRepository,
@@ -23,7 +27,8 @@ public class ShopService : IShopService
         IPriceListRepository priceListRepository,
         ISchemeRepository schemeRepository,
         IOrderService orderService,
-        ITokenService tokenService)
+        ITokenService tokenService,
+        IFileStorage fileStorage)
     {
         _retailerRepository = retailerRepository;
         _tenantRepository = tenantRepository;
@@ -31,6 +36,7 @@ public class ShopService : IShopService
         _schemeRepository = schemeRepository;
         _orderService = orderService;
         _tokenService = tokenService;
+        _fileStorage = fileStorage;
     }
 
     // Swaps the link's token for a short-lived JWT. From then on the tenant comes from the JWT, as everywhere else.
@@ -54,35 +60,51 @@ public class ShopService : IShopService
         {
             AccessToken = token.Token,
             ExpiresAtUtc = token.ExpiresAtUtc,
+            RetailerId = retailer.Id,
             RetailerName = retailer.Name,
             DistributorName = tenant.Name
         };
     }
 
-    public async Task<Result<IReadOnlyList<ShopProductResponse>>> ListProductsAsync(
+    public async Task<Result<CatalogueFacetsResponse>> GetFacetsAsync(
         Guid retailerId,
+        CatalogueRequest request,
         CancellationToken cancellationToken = default)
     {
         var retailer = await _retailerRepository.GetByIdReadOnlyAsync(retailerId, cancellationToken);
         if (retailer is null)
             return ShopErrors.RetailerNotFound;
 
-        var priceList = await _priceListRepository.GetDetailsAsync(retailer.PriceListId, cancellationToken);
-        var items = priceList!.Items.Where(i => i.Product.IsActive).ToList();
+        return await _priceListRepository.GetActiveFacetsAsync(retailer.PriceListId, request.ToFilter(), cancellationToken);
+    }
 
+    public async Task<Result<PagedResult<ShopProductResponse>>> ListProductsAsync(
+        Guid retailerId,
+        CatalogueRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var retailer = await _retailerRepository.GetByIdReadOnlyAsync(retailerId, cancellationToken);
+        if (retailer is null)
+            return ShopErrors.RetailerNotFound;
+
+        var items = await _priceListRepository.ListActiveItemsAsync(
+            retailer.PriceListId, request.ToFilter(), request.Page, request.PageSize, cancellationToken);
+
+        // Offers only for the products on this page.
         var schemes = await _schemeRepository.ListValidForProductsAsync(
-            items.Select(i => i.ProductId).ToList(), DateTime.UtcNow, cancellationToken);
+            items.Items.Select(i => i.ProductId).ToList(), DateTime.UtcNow, cancellationToken);
         var offersByProduct = schemes.ToLookup(s => s.ProductId);
 
-        return items
-            .OrderBy(i => i.Product.Name)
-            .Select(i => new ShopProductResponse
+        return items.Map(i => new ShopProductResponse
             {
                 ProductId = i.ProductId,
                 Sku = i.Product.Sku,
                 Name = i.Product.Name,
                 Description = i.Product.Description,
                 Unit = i.Product.Unit,
+                Brand = i.Product.Brand,
+                Category = i.Product.Category,
+                ImageUrl = i.Product.ImageKey is null ? null : _fileStorage.GetUrl(i.Product.ImageKey),
                 Price = i.Price,
                 Offers = offersByProduct[i.ProductId]
                     .Select(s => new ShopOfferResponse
@@ -96,8 +118,7 @@ public class ShopService : IShopService
                         ValidToUtc = s.ValidToUtc
                     })
                     .ToList()
-            })
-            .ToList();
+            });
     }
 
     // Same path as an employee order: same prices, schemes, credit check and numbering.

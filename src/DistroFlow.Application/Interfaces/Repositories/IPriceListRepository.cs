@@ -1,3 +1,4 @@
+using DistroFlow.Application.DTOs.Products;
 using DistroFlow.Application.Common;
 using DistroFlow.Domain.Entities;
 
@@ -22,4 +23,17 @@ public interface IPriceListRepository
 
     // With items and their products, for display.
     Task<PriceList?> GetDetailsAsync(Guid id, CancellationToken cancellationToken = default);
+
+    // Priced, active products on one list, with Product loaded; filtered and paged in the database.
+    Task<PagedResult<PriceListItem>> ListActiveItemsAsync(
+        Guid priceListId,
+        ProductFilter filter,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default);
+
+    Task<CatalogueFacetsResponse> GetActiveFacetsAsync(
+        Guid priceListId,
+        ProductFilter filter,
+        CancellationToken cancellationToken = default);
 }

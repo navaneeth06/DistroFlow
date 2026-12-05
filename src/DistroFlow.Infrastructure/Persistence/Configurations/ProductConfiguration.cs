@@ -14,6 +14,9 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.Property(p => p.Name).HasMaxLength(200).IsRequired();
         builder.Property(p => p.Description).HasMaxLength(1000);
         builder.Property(p => p.Unit).HasMaxLength(10).IsRequired();
+        builder.Property(p => p.Brand).HasMaxLength(100);
+        builder.Property(p => p.Category).HasMaxLength(100);
+        builder.Property(p => p.ImageKey).HasMaxLength(100);
 
         builder.HasOne<Tenant>()
             .WithMany()
@@ -22,6 +25,14 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
 
         builder.HasIndex(p => new { p.TenantId, p.Sku }).IsUnique();
         builder.HasIndex(p => new { p.TenantId, p.Name });
+        builder.HasIndex(p => new { p.TenantId, p.Brand });
+        builder.HasIndex(p => new { p.TenantId, p.Category });
+
+        // GIN trigram index for search by name or SKU; a B-tree can't serve '%term%'.
+        builder.HasIndex(p => new { p.Name, p.Sku })
+            .HasMethod("gin")
+            .HasOperators("gin_trgm_ops", "gin_trgm_ops")
+            .HasDatabaseName("IX_Products_Search");
 
         builder.ToTable(table => table.HasCheckConstraint(
             "CK_Products_Unit",

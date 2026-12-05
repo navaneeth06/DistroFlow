@@ -18,6 +18,12 @@ public class ProductRequest
     [StringLength(1000)]
     public string? Description { get; set; }
 
+    [StringLength(100)]
+    public string? Brand { get; set; }
+
+    [StringLength(100)]
+    public string? Category { get; set; }
+
     [Required]
     [AllowedValues(ProductUnits.Piece, ProductUnits.Box, ProductUnits.Kilogram, ProductUnits.Litre)]
     public string Unit { get; set; } = string.Empty;

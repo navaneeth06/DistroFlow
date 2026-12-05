@@ -43,6 +43,9 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid
     {
         base.OnModelCreating(builder);
 
+        // Trigram indexes make "contains" searches (ILIKE '%rice%') fast.
+        builder.HasPostgresExtension("pg_trgm");
+
         builder.ApplyConfigurationsFromAssembly(
             typeof(AppDbContext).Assembly);
 

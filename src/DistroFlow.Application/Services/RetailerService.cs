@@ -34,10 +34,11 @@ public class RetailerService : IRetailerService
     }
 
     public async Task<PagedResult<RetailerResponse>> ListAsync(
-        PageRequest request,
+        SearchPageRequest request,
         CancellationToken cancellationToken = default)
     {
-        var retailers = await _retailerRepository.ListAsync(request.Page, request.PageSize, cancellationToken);
+        var retailers = await _retailerRepository.ListAsync(
+            request.Search.NullIfBlank(), request.Page, request.PageSize, cancellationToken);
         return retailers.Map(MapToResponse);
     }
 

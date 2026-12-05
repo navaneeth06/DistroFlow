@@ -3,6 +3,7 @@ using DistroFlow.Api.Extensions;
 using DistroFlow.Api.RateLimiting;
 using DistroFlow.Application.Common;
 using DistroFlow.Application.DTOs.Orders;
+using DistroFlow.Application.DTOs.Products;
 using DistroFlow.Application.DTOs.Shop;
 using DistroFlow.Application.Interfaces.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -34,8 +35,16 @@ public class ShopController : ControllerBase
         this.ToActionResult(await _shopService.StartSessionAsync(request, cancellationToken));
 
     [HttpGet("products")]
-    public async Task<IActionResult> ListProducts(CancellationToken cancellationToken) =>
-        this.ToActionResult(await _shopService.ListProductsAsync(RetailerId, cancellationToken));
+    public async Task<IActionResult> ListProducts(
+        [FromQuery] CatalogueRequest request,
+        CancellationToken cancellationToken) =>
+        this.ToActionResult(await _shopService.ListProductsAsync(RetailerId, request, cancellationToken));
+
+    [HttpGet("facets")]
+    public async Task<IActionResult> Facets(
+        [FromQuery] CatalogueRequest request,
+        CancellationToken cancellationToken) =>
+        this.ToActionResult(await _shopService.GetFacetsAsync(RetailerId, request, cancellationToken));
 
     [HttpPost("orders")]
     public async Task<IActionResult> PlaceOrder(

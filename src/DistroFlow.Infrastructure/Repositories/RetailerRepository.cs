@@ -18,14 +18,27 @@ public class RetailerRepository : IRetailerRepository
     public void Add(Retailer retailer) => _dbContext.Retailers.Add(retailer);
 
     public Task<PagedResult<Retailer>> ListAsync(
+        string? search,
         int page,
         int pageSize,
-        CancellationToken cancellationToken = default) =>
-        _dbContext.Retailers
-            .AsNoTracking()
+        CancellationToken cancellationToken = default)
+    {
+        var query = _dbContext.Retailers.AsNoTracking();
+
+        if (search is not null)
+        {
+            var pattern = SearchPattern.Contains(search);
+            query = query.Where(r =>
+                EF.Functions.ILike(r.Name, pattern, SearchPattern.EscapeCharacter) ||
+                EF.Functions.ILike(r.Code, pattern, SearchPattern.EscapeCharacter) ||
+                EF.Functions.ILike(r.Phone, pattern, SearchPattern.EscapeCharacter));
+        }
+
+        return query
             .OrderBy(r => r.Name)
             .ThenBy(r => r.Id)
             .ToPagedResultAsync(page, pageSize, cancellationToken);
+    }
 
     public Task<Retailer?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
         _dbContext.Retailers.SingleOrDefaultAsync(r => r.Id == id, cancellationToken);
