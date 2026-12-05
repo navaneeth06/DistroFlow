@@ -53,6 +53,18 @@ public class ProductRepository : IProductRepository
         return updated == 1;
     }
 
+    public Task ReleaseStockAsync(Guid productId, int quantity, CancellationToken cancellationToken = default) =>
+        _dbContext.Products
+            .Where(p => p.Id == productId)
+            .ExecuteUpdateAsync(s => s.SetProperty(p => p.StockReserved, p => p.StockReserved - quantity), cancellationToken);
+
+    public Task DeductStockAsync(Guid productId, int quantity, CancellationToken cancellationToken = default) =>
+        _dbContext.Products
+            .Where(p => p.Id == productId)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(p => p.StockOnHand, p => p.StockOnHand - quantity)
+                .SetProperty(p => p.StockReserved, p => p.StockReserved - quantity), cancellationToken);
+
     public async Task LockForUpdateAsync(
         Guid tenantId,
         Guid productId,

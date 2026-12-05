@@ -71,6 +71,7 @@ public class OrderService : IOrderService
         if (!order.CanMoveTo(next))
             return OrderErrors.CannotMove(order.Status, next);
 
+        await using var transaction = await _unitOfWork.BeginTransactionAsync(cancellationToken);
         order.MoveTo(next);
 
         try
@@ -81,6 +82,20 @@ public class OrderService : IOrderService
         {
             return OrderErrors.ChangedByAnotherUser;
         }
+
+        // Only the request that won the save above gets here, so stock moves once per order.
+        // Same sorted order as placing, so these row locks can't deadlock with a new order.
+        foreach (var line in order.Lines.OrderBy(l => l.ProductId))
+        {
+            var units = line.Quantity + line.FreeQuantity;
+
+            if (next == OrderStatus.Cancelled)
+                await _productRepository.ReleaseStockAsync(line.ProductId, units, cancellationToken);
+            else if (next == OrderStatus.Dispatched)
+                await _productRepository.DeductStockAsync(line.ProductId, units, cancellationToken);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
 
         return MapToDetails(order);
     }

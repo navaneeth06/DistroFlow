@@ -103,6 +103,54 @@ public class StockReservationTests : IClassFixture<ApiIntegrationTestFactory>
         Assert.Equal(HttpStatusCode.OK, justEnough.StatusCode);
     }
 
+    [Fact]
+    public async Task Cancelling_an_order_gives_its_stock_back()
+    {
+        var setup = await SetUpAsync(stock: 50);
+        var retailer = await CreateRetailerAsync(setup, "RET-1");
+        var order = await PlaceForIdAsync(setup, retailer, (setup.Soap, 12));
+        await MoveAsync(setup, order, "approve");
+
+        await MoveAsync(setup, order, "cancel");
+
+        var soap = await GetProductAsync(setup, setup.Soap);
+        Assert.Equal(50, soap.GetProperty("stockOnHand").GetInt32());
+        Assert.Equal(0, soap.GetProperty("stockReserved").GetInt32());
+    }
+
+    [Fact]
+    public async Task Dispatch_takes_the_units_out_of_the_warehouse()
+    {
+        var setup = await SetUpAsync(stock: 50);
+        var retailer = await CreateRetailerAsync(setup, "RET-1");
+        var order = await PlaceForIdAsync(setup, retailer, (setup.Soap, 12), (setup.Oil, 3));
+        await MoveAsync(setup, order, "approve");
+
+        await MoveAsync(setup, order, "dispatch");
+        await MoveAsync(setup, order, "deliver");
+
+        var soap = await GetProductAsync(setup, setup.Soap);
+        Assert.Equal(38, soap.GetProperty("stockOnHand").GetInt32());
+        Assert.Equal(0, soap.GetProperty("stockReserved").GetInt32());
+        Assert.Equal(997, (await GetProductAsync(setup, setup.Oil)).GetProperty("stockOnHand").GetInt32());
+    }
+
+    [Fact]
+    public async Task Concurrent_cancels_give_stock_back_only_once()
+    {
+        // Two orders of 10 hold 20. Five people cancel the first at once: only 10 may come back.
+        var setup = await SetUpAsync(stock: 50);
+        var retailer = await CreateRetailerAsync(setup, "RET-1");
+        var first = await PlaceForIdAsync(setup, retailer, (setup.Soap, 10));
+        await PlaceForIdAsync(setup, retailer, (setup.Soap, 10));
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 5)
+            .Select(_ => Admin(setup).PostAsync($"/api/v1/orders/{first}/cancel", null)));
+
+        Assert.Equal(1, responses.Count(r => r.StatusCode == HttpStatusCode.OK));
+        Assert.Equal(10, (await GetProductAsync(setup, setup.Soap)).GetProperty("stockReserved").GetInt32());
+    }
+
     private sealed record Setup(RegisteredDistributor Admin, Guid Soap, Guid Oil, Guid PriceList);
 
     // Soap has the given stock, oil has plenty; both Rs 10 on one price list.
@@ -147,6 +195,19 @@ public class StockReservationTests : IClassFixture<ApiIntegrationTestFactory>
             retailerId,
             lines = lines.Select(l => new { productId = l.ProductId, quantity = l.Quantity })
         });
+
+    private async Task<Guid> PlaceForIdAsync(Setup setup, Guid retailerId, params (Guid ProductId, int Quantity)[] lines)
+    {
+        var response = await PlaceAsync(setup, retailerId, lines);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+    }
+
+    private async Task MoveAsync(Setup setup, Guid orderId, string action)
+    {
+        var response = await Admin(setup).PostAsync($"/api/v1/orders/{orderId}/{action}", null);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
 
     private Task<JsonElement> GetProductAsync(Setup setup, Guid id) =>
         Admin(setup).GetFromJsonAsync<JsonElement>($"/api/v1/products/{id}");

@@ -23,6 +23,12 @@ public interface IProductRepository
     // False when there isn't enough stock.
     Task<bool> TryReserveStockAsync(Guid productId, int quantity, CancellationToken cancellationToken = default);
 
+    // A cancelled order gives its units back.
+    Task ReleaseStockAsync(Guid productId, int quantity, CancellationToken cancellationToken = default);
+
+    // Dispatched goods leave the warehouse: on hand and reserved both drop.
+    Task DeductStockAsync(Guid productId, int quantity, CancellationToken cancellationToken = default);
+
     // SELECT ... FOR UPDATE on the product row, held until the transaction ends.
     Task LockForUpdateAsync(Guid tenantId, Guid productId, CancellationToken cancellationToken = default);
 
