@@ -73,6 +73,7 @@ public static class DependencyInjection
         services.AddScoped<IOrderRepository, OrderRepository>();
         services.AddScoped<IInvoiceRepository, InvoiceRepository>();
         services.AddScoped<IPaymentRepository, PaymentRepository>();
+        services.AddScoped<IReportRepository, ReportRepository>();
     }
 
     private static void AddIdentityServices(this IServiceCollection services)
