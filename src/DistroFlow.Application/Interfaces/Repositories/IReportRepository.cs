@@ -12,6 +12,14 @@ public interface IReportRepository
         int page,
         int pageSize,
         CancellationToken cancellationToken = default);
+
+    // Order lines of invoices issued in [fromUtc, toUtc), one row per product, highest revenue first.
+    Task<IReadOnlyList<ProductSalesRow>> ListSalesByProductAsync(
+        DateTime fromUtc,
+        DateTime toUtc,
+        CancellationToken cancellationToken = default);
 }
+
+public sealed record ProductSalesRow(Guid ProductId, string Sku, string ProductName, int Quantity, int FreeQuantity, decimal Revenue);
 
 public sealed record RetailerBalanceRow(Guid RetailerId, string Code, string Name, decimal CreditLimit, RetailerBalance Balance);

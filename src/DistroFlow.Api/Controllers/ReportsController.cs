@@ -1,4 +1,5 @@
 using DistroFlow.Application.DTOs.Common;
+using DistroFlow.Application.DTOs.Reports;
 using DistroFlow.Application.Interfaces.Services;
 using DistroFlow.Domain.Constants;
 using Microsoft.AspNetCore.Authorization;
@@ -22,4 +23,8 @@ public class ReportsController : ControllerBase
     [HttpGet("outstanding")]
     public async Task<IActionResult> Outstanding([FromQuery] PageRequest request, CancellationToken cancellationToken) =>
         Ok(await _reportService.OutstandingAsync(request, cancellationToken));
+
+    [HttpGet("sales")]
+    public async Task<IActionResult> Sales([FromQuery] SalesReportRequest request, CancellationToken cancellationToken) =>
+        Ok(await _reportService.SalesByProductAsync(request, cancellationToken));
 }
