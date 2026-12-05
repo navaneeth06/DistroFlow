@@ -307,6 +307,12 @@ namespace DistroFlow.Infrastructure.Persistence.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
+                    b.Property<int>("StockOnHand")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("StockReserved")
+                        .HasColumnType("integer");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid");
 
@@ -337,6 +343,8 @@ namespace DistroFlow.Infrastructure.Persistence.Migrations
 
                     b.ToTable("Products", t =>
                         {
+                            t.HasCheckConstraint("CK_Products_Stock", "\"StockReserved\" >= 0 AND \"StockReserved\" <= \"StockOnHand\"");
+
                             t.HasCheckConstraint("CK_Products_Unit", "\"Unit\" IN ('PCS', 'BOX', 'KG', 'LTR')");
                         });
                 });

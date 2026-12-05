@@ -18,6 +18,12 @@ public class ProductResponse
 
     public string? ImageUrl { get; set; }
 
+    public int StockOnHand { get; set; }
+
+    public int StockReserved { get; set; }
+
+    public int StockAvailable { get; set; }
+
     public bool IsActive { get; set; }
 
     public DateTime CreatedAtUtc { get; set; }

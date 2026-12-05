@@ -19,6 +19,9 @@ public interface IProductRepository
     // Tracked, for changes saved with IUnitOfWork.
     Task<Product?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
+    // SELECT ... FOR UPDATE on the product row, held until the transaction ends.
+    Task LockForUpdateAsync(Guid tenantId, Guid productId, CancellationToken cancellationToken = default);
+
     Task<Product?> GetByIdReadOnlyAsync(Guid id, CancellationToken cancellationToken = default);
 
     Task<List<Product>> GetByIdsReadOnlyAsync(

@@ -36,4 +36,31 @@ public class ProductTests
         Assert.True(product.IsActive);
         Assert.Null(product.UpdatedAtUtc);
     }
+
+    [Fact]
+    public void New_product_has_no_stock()
+    {
+        var product = new Product();
+
+        Assert.Equal(0, product.StockOnHand);
+        Assert.Equal(0, product.StockAvailable);
+    }
+
+    [Fact]
+    public void Setting_stock_on_hand_updates_available_and_time()
+    {
+        var product = new Product();
+
+        product.SetStockOnHand(40, Now);
+
+        Assert.Equal(40, product.StockOnHand);
+        Assert.Equal(40, product.StockAvailable);
+        Assert.Equal(Now, product.UpdatedAtUtc);
+    }
+
+    [Fact]
+    public void Stock_on_hand_cannot_be_negative()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new Product().SetStockOnHand(-1, Now));
+    }
 }

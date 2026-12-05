@@ -21,12 +21,32 @@ public class Product
 
     public string? ImageKey { get; set; }
 
+    // What is physically in the warehouse.
+    public int StockOnHand { get; private set; }
+
+    // Promised to placed orders. Only the database changes it, in one atomic UPDATE per order.
+    public int StockReserved { get; private set; }
+
+    public int StockAvailable => StockOnHand - StockReserved;
+
     // Inactive products stay in history but can't be ordered.
     public bool IsActive { get; private set; } = true;
 
     public DateTime CreatedAtUtc { get; set; }
 
     public DateTime? UpdatedAtUtc { get; set; }
+
+    // After a stock count. Never below what placed orders already hold.
+    public void SetStockOnHand(int quantity, DateTime utcNow)
+    {
+        if (quantity < 0)
+            throw new ArgumentOutOfRangeException(nameof(quantity), "Stock cannot be negative.");
+        if (quantity < StockReserved)
+            throw new InvalidOperationException("Stock on hand cannot be less than the stock reserved for orders.");
+
+        StockOnHand = quantity;
+        UpdatedAtUtc = utcNow;
+    }
 
     public void Activate(DateTime utcNow)
     {

@@ -101,6 +101,30 @@ public class ProductService : IProductService
         return MapToResponse(product);
     }
 
+    public async Task<Result<ProductResponse>> SetStockAsync(
+        Guid id,
+        SetStockRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        // Locked so an order can't reserve stock between the check and the save.
+        await using var transaction = await _unitOfWork.BeginTransactionAsync(cancellationToken);
+        await _productRepository.LockForUpdateAsync(_currentTenant.RequireTenantId(), id, cancellationToken);
+
+        var product = await _productRepository.GetByIdAsync(id, cancellationToken);
+        if (product is null)
+            return ProductErrors.NotFound;
+
+        var quantity = request.StockOnHand!.Value;
+        if (quantity < product.StockReserved)
+            return ProductErrors.StockBelowReserved(product.StockReserved);
+
+        product.SetStockOnHand(quantity, DateTime.UtcNow);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return MapToResponse(product);
+    }
+
     public async Task<Result<ProductResponse>> SetImageAsync(
         Guid id,
         byte[] content,
@@ -179,6 +203,9 @@ public class ProductService : IProductService
         Brand = product.Brand,
         Category = product.Category,
         ImageUrl = product.ImageKey is null ? null : _fileStorage.GetUrl(product.ImageKey),
+        StockOnHand = product.StockOnHand,
+        StockReserved = product.StockReserved,
+        StockAvailable = product.StockAvailable,
         IsActive = product.IsActive,
         CreatedAtUtc = product.CreatedAtUtc,
         UpdatedAtUtc = product.UpdatedAtUtc

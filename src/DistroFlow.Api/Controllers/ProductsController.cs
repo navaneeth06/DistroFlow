@@ -58,6 +58,14 @@ public class ProductsController : ControllerBase
     public async Task<IActionResult> Deactivate(Guid id, CancellationToken cancellationToken) =>
         this.ToActionResult(await _productService.SetActiveAsync(id, isActive: false, cancellationToken));
 
+    [HttpPut("{id:guid}/stock")]
+    [Authorize(Roles = EmployeeRoles.Administrator)]
+    public async Task<IActionResult> SetStock(
+        Guid id,
+        [FromBody] SetStockRequest request,
+        CancellationToken cancellationToken) =>
+        this.ToActionResult(await _productService.SetStockAsync(id, request, cancellationToken));
+
     // Multipart form with a "file" field. The size limit stops a huge body before it is buffered.
     [HttpPut("{id:guid}/image")]
     [Authorize(Roles = EmployeeRoles.Administrator)]

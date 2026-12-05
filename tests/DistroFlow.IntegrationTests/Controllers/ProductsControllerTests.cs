@@ -136,6 +136,49 @@ public class ProductsControllerTests : IClassFixture<ApiIntegrationTestFactory>
     }
 
     [Fact]
+    public async Task Administrator_sets_stock_on_hand()
+    {
+        var admin = await TestAuth.RegisterAndLoginAsync(_anonymous);
+        var id = await CreateAsync(admin, "SOAP-1", "Soap");
+
+        var response = await AsAdmin(admin).PutAsJsonAsync($"{ProductsUrl}/{id}/stock", new { stockOnHand = 120 });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var product = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(120, product.GetProperty("stockOnHand").GetInt32());
+        Assert.Equal(0, product.GetProperty("stockReserved").GetInt32());
+        Assert.Equal(120, product.GetProperty("stockAvailable").GetInt32());
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(10_000_001)]
+    public async Task Stock_out_of_range_returns_400(int stockOnHand)
+    {
+        var admin = await TestAuth.RegisterAndLoginAsync(_anonymous);
+        var id = await CreateAsync(admin, "SOAP-1", "Soap");
+
+        var response = await AsAdmin(admin).PutAsJsonAsync($"{ProductsUrl}/{id}/stock", new { stockOnHand });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Only_an_administrator_sets_stock_and_only_for_their_own_products()
+    {
+        var a = await TestAuth.RegisterAndLoginAsync(_anonymous);
+        var b = await TestAuth.RegisterAndLoginAsync(_anonymous);
+        var productOfA = await CreateAsync(a, "SOAP-1", "Soap");
+        var productOfB = await CreateAsync(b, "SOAP-1", "Soap");
+
+        var sales = await AsRole(a, EmployeeRoles.SalesStaff).PutAsJsonAsync($"{ProductsUrl}/{productOfA}/stock", new { stockOnHand = 5 });
+        var otherTenant = await AsAdmin(a).PutAsJsonAsync($"{ProductsUrl}/{productOfB}/stock", new { stockOnHand = 5 });
+
+        Assert.Equal(HttpStatusCode.Forbidden, sales.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, otherTenant.StatusCode);
+    }
+
+    [Fact]
     public async Task Brand_longer_than_100_characters_returns_400()
     {
         var admin = await TestAuth.RegisterAndLoginAsync(_anonymous);
