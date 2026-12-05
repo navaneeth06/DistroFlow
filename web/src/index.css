@@ -625,22 +625,74 @@ button.secondary:disabled:hover {
   margin: 0;
 }
 
-input.qty {
-  width: 96px;
-  text-align: right;
-}
-
-.order-footer {
+.chosen-retailer {
   display: flex;
   align-items: center;
-  gap: 24px;
-  padding: 16px;
-  border-top: 1px solid var(--border);
-  background: #fafbfc;
+  gap: 16px;
 }
 
-.order-footer > div {
+.chosen-retailer .muted {
+  margin-top: 4px;
+}
+
+.chosen-retailer-name {
+  font-weight: 500;
+}
+
+.chosen-retailer button {
+  margin-left: auto;
+}
+
+/* Searchable picker: an input with a list of matches under it. */
+.combobox {
+  position: relative;
+}
+
+.combobox input {
+  width: 100%;
+}
+
+.combobox-options {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.combobox-options li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.combobox-options li[aria-selected='true'] {
+  background: var(--accent-soft);
+}
+
+.combobox-name {
   flex: 1;
+  font-weight: 500;
+}
+
+.combobox-options .combobox-empty {
+  color: var(--muted);
+  cursor: default;
+}
+
+/* Inside the staff layout the cart bar lines up with the wider page. */
+.page .cart-bar {
+  padding: 12px max(32px, calc((100% - 1120px) / 2 + 32px));
 }
 
 .estimate {

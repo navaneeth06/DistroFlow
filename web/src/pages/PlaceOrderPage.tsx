@@ -1,18 +1,21 @@
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import BackLink from '../components/BackLink'
+import OrderBuilder from '../components/catalogue/OrderBuilder'
+import RetailerPicker from '../components/RetailerPicker'
 import { errorMessage, request } from '../lib/api'
-import { estimateSubtotal, orderLines, type Quantities } from '../lib/cart'
+import { cartLines } from '../lib/cart'
 import { formatMoney } from '../lib/money'
-import { plural } from '../lib/text'
-import type { Order, Paged, PriceListDetails, Retailer } from '../lib/types'
+import type { Order, Retailer } from '../lib/types'
+import { useCart } from '../lib/useCart'
 import { useFetch } from '../lib/useFetch'
 
 export default function PlaceOrderPage() {
   const [params, setParams] = useSearchParams()
-  const retailerId = params.get('retailerId') ?? ''
-  const { data: retailers } = useFetch<Paged<Retailer>>('/retailers?page=1&pageSize=100')
-  const retailer = retailers?.items.find(r => r.id === retailerId)
+  const retailerId = params.get('retailerId')
+  const { data, error } = useFetch<Retailer>(retailerId ? `/retailers/${retailerId}` : null)
+  // Ignore the previous retailer while the next one loads.
+  const retailer = data?.id === retailerId ? data : null
 
   return (
     <>
@@ -25,46 +28,49 @@ export default function PlaceOrderPage() {
       </div>
 
       <div className="panel section-first">
-        <label className="retailer-picker">
-          <span>Retailer</span>
-          <select value={retailerId} onChange={e => setParams(e.target.value ? { retailerId: e.target.value } : {})}>
-            <option value="">Choose a retailer…</option>
-            {retailers?.items.map(r => (
-              <option key={r.id} value={r.id}>
-                {r.code} · {r.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        {retailer && (
-          <p className="muted">
-            Credit limit {formatMoney(retailer.creditLimit)} ·{' '}
-            {retailer.paymentTermsDays === 0 ? 'Cash on delivery' : `${retailer.paymentTermsDays} days credit`}
-          </p>
+        {retailer ? (
+          <div className="chosen-retailer">
+            <div>
+              <div className="chosen-retailer-name">
+                <span className="code">{retailer.code}</span> {retailer.name}
+              </div>
+              <p className="muted">
+                Credit limit {formatMoney(retailer.creditLimit)} ·{' '}
+                {retailer.paymentTermsDays === 0 ? 'Cash on delivery' : `${retailer.paymentTermsDays} days credit`}
+              </p>
+            </div>
+            <button type="button" className="secondary" onClick={() => setParams({})}>
+              Change retailer
+            </button>
+          </div>
+        ) : (
+          <label className="retailer-picker">
+            <span>Retailer</span>
+            <RetailerPicker onSelect={r => setParams({ retailerId: r.id })} />
+          </label>
         )}
+        {error && <p className="error">{error}</p>}
       </div>
 
-      {/* key: picking another retailer starts a fresh, empty order. */}
-      {retailer && <OrderForm key={retailer.id} retailer={retailer} />}
+      {/* key: another retailer means another price list, so start with an empty cart. */}
+      {retailer && <StaffOrder key={retailer.id} retailer={retailer} />}
     </>
   )
 }
 
-function OrderForm({ retailer }: { retailer: Retailer }) {
-  const { data: priceList, error: loadError } = useFetch<PriceListDetails>(`/price-lists/${retailer.priceListId}`)
-  const [quantities, setQuantities] = useState<Quantities>({})
+function StaffOrder({ retailer }: { retailer: Retailer }) {
+  const [cart, setCart] = useCart()
   const [placed, setPlaced] = useState<Order | null>(null)
   const [error, setError] = useState('')
   const [placing, setPlacing] = useState(false)
 
-  const lines = orderLines(quantities)
-
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault()
+  async function placeOrder() {
     setError('')
     setPlacing(true)
     try {
-      setPlaced(await request<Order>('/orders', { method: 'POST', body: { retailerId: retailer.id, lines } }))
+      const body = { retailerId: retailer.id, lines: cartLines(cart) }
+      setPlaced(await request<Order>('/orders', { method: 'POST', body }))
+      setCart({})
     } catch (err) {
       setError(errorMessage(err))
     } finally {
@@ -92,13 +98,7 @@ function OrderForm({ retailer }: { retailer: Retailer }) {
           <Link className="button" to={`/orders/${placed.id}`}>
             View order
           </Link>
-          <button
-            className="secondary"
-            onClick={() => {
-              setPlaced(null)
-              setQuantities({})
-            }}
-          >
+          <button className="secondary" onClick={() => setPlaced(null)}>
             Place another order for {retailer.name}
           </button>
         </div>
@@ -106,63 +106,15 @@ function OrderForm({ retailer }: { retailer: Retailer }) {
     )
   }
 
-  if (loadError) return <p className="error">{loadError}</p>
-  if (!priceList) return <p className="muted">Loading products…</p>
-
   return (
-    <form onSubmit={handleSubmit}>
-      <div className="card">
-        <table>
-          <thead>
-            <tr>
-              <th>SKU</th>
-              <th>Product</th>
-              <th>Unit</th>
-              <th className="num">Price</th>
-              <th className="num">Quantity</th>
-            </tr>
-          </thead>
-          <tbody>
-            {priceList.items.map(item => (
-              <tr key={item.productId}>
-                <td className="code">{item.sku}</td>
-                <td>{item.productName}</td>
-                <td>{item.unit}</td>
-                <td className="num">{formatMoney(item.price)}</td>
-                <td className="num">
-                  <input
-                    className="qty"
-                    type="number"
-                    min="0"
-                    max="100000"
-                    step="1"
-                    value={quantities[item.productId] ?? ''}
-                    onChange={e => setQuantities(q => ({ ...q, [item.productId]: e.target.value }))}
-                  />
-                </td>
-              </tr>
-            ))}
-            {priceList.items.length === 0 && (
-              <tr>
-                <td colSpan={5} className="empty">
-                  No products are priced on this retailer's list yet.{' '}
-                  <Link to={`/price-lists/${priceList.id}`}>Add prices</Link>
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-        <div className="order-footer">
-          <div>
-            <div className="estimate">{formatMoney(estimateSubtotal(priceList.items, quantities))}</div>
-            <div className="muted">Estimate before offers. The final total is worked out when you place the order.</div>
-          </div>
-          <button type="submit" disabled={placing || lines.length === 0}>
-            {placing ? 'Placing…' : `Place order (${plural(lines.length, 'item')})`}
-          </button>
-        </div>
-      </div>
-      {error && <p className="alert">{error}</p>}
-    </form>
+    <OrderBuilder
+      productsPath={`/retailers/${retailer.id}/catalogue`}
+      facetsPath={`/retailers/${retailer.id}/catalogue/facets`}
+      cart={cart}
+      onCartChange={setCart}
+      onPlace={placeOrder}
+      placing={placing}
+      error={error}
+    />
   )
 }
