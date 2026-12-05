@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import BackLink from '../components/BackLink'
-import ProductImagePanel from '../components/ProductImagePanel'
+import ImageUploadPanel from '../components/ImageUploadPanel'
+import ProductThumb from '../components/ProductThumb'
 import { errorMessage, request } from '../lib/api'
 import type { Product } from '../lib/types'
 import { units } from '../lib/units'
@@ -39,7 +40,16 @@ export default function ProductFormPage() {
   return (
     <>
       <ProductForm id={id} initial={initial} />
-      {data && <ProductImagePanel productId={data.id} name={data.name} imageUrl={data.imageUrl} />}
+      {data && (
+        <ImageUploadPanel
+          title="Photo"
+          hint="JPEG, PNG or WebP, up to 1 MB. Shops see it when they order."
+          path={`/products/${data.id}/image`}
+          urlField="imageUrl"
+          imageUrl={data.imageUrl}
+          preview={url => <ProductThumb name={data.name} imageUrl={url} size="lg" />}
+        />
+      )}
     </>
   )
 }

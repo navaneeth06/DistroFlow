@@ -1,17 +1,21 @@
-import { useRef, useState, type ChangeEvent } from 'react'
+import { useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { errorMessage, request } from '../lib/api'
-import type { Product } from '../lib/types'
-import ProductThumb from './ProductThumb'
 
 const maxBytes = 1024 * 1024
 
 type Props = {
-  productId: string
-  name: string
+  title: string
+  hint: string
+  // PUT uploads to this path and DELETE removes; both answer with the saved record.
+  path: string
+  urlField: 'imageUrl' | 'logoUrl'
   imageUrl: string | null
+  preview: (url: string | null) => ReactNode
+  onChange?: (url: string | null) => void
 }
 
-export default function ProductImagePanel({ productId, name, imageUrl: initialUrl }: Props) {
+// Used for product photos and the distributor logo.
+export default function ImageUploadPanel({ title, hint, path, urlField, imageUrl: initialUrl, preview, onChange }: Props) {
   const fileInput = useRef<HTMLInputElement>(null)
   const [imageUrl, setImageUrl] = useState(initialUrl)
   const [error, setError] = useState('')
@@ -21,8 +25,10 @@ export default function ProductImagePanel({ productId, name, imageUrl: initialUr
     setError('')
     setBusy(true)
     try {
-      const product = await request<Product>(`/products/${productId}/image`, { method, body })
-      setImageUrl(product.imageUrl)
+      const saved = await request<Record<string, unknown>>(path, { method, body })
+      const url = (saved[urlField] as string | null) ?? null
+      setImageUrl(url)
+      onChange?.(url)
     } catch (err) {
       setError(errorMessage(err))
     } finally {
@@ -47,20 +53,14 @@ export default function ProductImagePanel({ productId, name, imageUrl: initialUr
 
   return (
     <section className="panel image-panel">
-      <ProductThumb name={name} imageUrl={imageUrl} size="lg" />
+      {preview(imageUrl)}
       <div>
-        <h2>Photo</h2>
-        <p className="muted">JPEG, PNG or WebP, up to 1 MB. Shops see it when they order.</p>
-        <input
-          ref={fileInput}
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          onChange={handleFile}
-          hidden
-        />
+        <h2>{title}</h2>
+        <p className="muted">{hint}</p>
+        <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" onChange={handleFile} hidden />
         <div className="actions">
           <button type="button" disabled={busy} onClick={() => fileInput.current?.click()}>
-            {busy ? 'Uploading…' : imageUrl ? 'Replace photo' : 'Upload photo'}
+            {busy ? 'Uploading…' : imageUrl ? 'Replace' : 'Upload'}
           </button>
           {imageUrl && (
             <button type="button" className="secondary" disabled={busy} onClick={() => send('DELETE')}>
