@@ -12,6 +12,9 @@ public static class OrderErrors
         Error.Conflict(FormattableString.Invariant(
             $"Credit limit exceeded. Available credit: {available:0.00}, order total: {orderTotal:0.00}."));
 
+    public static Error OutOfStock(string sku, int available, int needed) =>
+        Error.Conflict($"Not enough stock for {sku}: {available} available, {needed} needed (free units included).");
+
     public static Error ProductUnavailable(int line) =>
         Error.Validation($"Lines[{line}].ProductId", ["Product not found or inactive."]);
 

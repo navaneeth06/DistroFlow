@@ -19,6 +19,10 @@ public interface IProductRepository
     // Tracked, for changes saved with IUnitOfWork.
     Task<Product?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
+    // One atomic UPDATE: reserves only if enough is available, so concurrent orders can't oversell.
+    // False when there isn't enough stock.
+    Task<bool> TryReserveStockAsync(Guid productId, int quantity, CancellationToken cancellationToken = default);
+
     // SELECT ... FOR UPDATE on the product row, held until the transaction ends.
     Task LockForUpdateAsync(Guid tenantId, Guid productId, CancellationToken cancellationToken = default);
 

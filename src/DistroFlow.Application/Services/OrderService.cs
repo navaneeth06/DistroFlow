@@ -108,6 +108,18 @@ public class OrderService : IOrderService
         if (outstanding + order.Total > retailer.CreditLimit)
             return OrderErrors.CreditLimitExceeded(retailer.CreditLimit - outstanding, order.Total);
 
+        // Sorted by product so two orders always take row locks in the same order and can't deadlock.
+        // Any failure returns before the commit, so the transaction rolls back earlier reservations too.
+        foreach (var line in order.Lines.OrderBy(l => l.ProductId))
+        {
+            var needed = line.Quantity + line.FreeQuantity;
+            if (!await _productRepository.TryReserveStockAsync(line.ProductId, needed, cancellationToken))
+            {
+                var current = await _productRepository.GetByIdReadOnlyAsync(line.ProductId, cancellationToken);
+                return OrderErrors.OutOfStock(line.Sku, current?.StockAvailable ?? 0, needed);
+            }
+        }
+
         // Taken last: it locks the tenant row, so keep that lock as short as possible.
         order.Number = await _tenantRepository.NextOrderNumberAsync(tenantId, cancellationToken);
 

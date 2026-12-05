@@ -207,8 +207,14 @@ public class ShopOrderTests : IClassFixture<ApiIntegrationTestFactory>
         return id;
     }
 
-    private Task<Guid> CreateProductAsync(Shop shop, string sku) =>
-        PostForIdAsync(shop, "/api/v1/products", new { sku, name = $"Product {sku}", unit = ProductUnits.Piece });
+    // Plenty of stock, so these tests are only about what they name.
+    private async Task<Guid> CreateProductAsync(Shop shop, string sku)
+    {
+        var id = await PostForIdAsync(shop, "/api/v1/products", new { sku, name = $"Product {sku}", unit = ProductUnits.Piece });
+        var stock = await AsAdmin(shop).PutAsJsonAsync($"/api/v1/products/{id}/stock", new { stockOnHand = 1000 });
+        Assert.Equal(HttpStatusCode.OK, stock.StatusCode);
+        return id;
+    }
 
     private async Task SetPriceAsync(Shop shop, Guid priceListId, Guid productId, decimal price)
     {

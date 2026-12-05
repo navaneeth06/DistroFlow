@@ -38,6 +38,21 @@ public class ProductRepository : IProductRepository
     public Task<Product?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
         _dbContext.Products.SingleOrDefaultAsync(p => p.Id == id, cancellationToken);
 
+    public async Task<bool> TryReserveStockAsync(
+        Guid productId,
+        int quantity,
+        CancellationToken cancellationToken = default)
+    {
+        // UPDATE ... SET "StockReserved" = "StockReserved" + @quantity
+        // WHERE "Id" = @id AND "StockOnHand" - "StockReserved" >= @quantity (plus the tenant filter).
+        // The check and the change are one statement, so no other order can slip in between.
+        var updated = await _dbContext.Products
+            .Where(p => p.Id == productId && p.StockOnHand - p.StockReserved >= quantity)
+            .ExecuteUpdateAsync(s => s.SetProperty(p => p.StockReserved, p => p.StockReserved + quantity), cancellationToken);
+
+        return updated == 1;
+    }
+
     public async Task LockForUpdateAsync(
         Guid tenantId,
         Guid productId,
