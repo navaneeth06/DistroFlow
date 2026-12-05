@@ -54,11 +54,13 @@ export type Retailer = {
   orderLinkCreatedAtUtc: string | null
 }
 
+export type OrderStatus = 'Placed' | 'Approved' | 'Dispatched' | 'Delivered' | 'Cancelled'
+
 export type Order = {
   id: string
   orderNumber: string
   retailerId: string
-  status: string
+  status: OrderStatus
   subtotal: number
   discountTotal: number
   total: number

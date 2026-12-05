@@ -1,6 +1,7 @@
 import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
 import { hasAnyRole, Roles } from '../auth/roles'
+import OrderStatusBadge from '../components/OrderStatusBadge'
 import Pager from '../components/Pager'
 import { formatDateTime } from '../lib/dates'
 import { formatMoney } from '../lib/money'
@@ -59,7 +60,7 @@ export default function OrdersPage() {
                   <td>{retailerName(o.retailerId)}</td>
                   <td className="muted">{formatDateTime(o.placedAtUtc)}</td>
                   <td>
-                    <span className="badge ok">{o.status}</span>
+                    <OrderStatusBadge status={o.status} />
                   </td>
                   <td className="num">{formatMoney(o.total)}</td>
                   <td className="row-actions">

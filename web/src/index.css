@@ -352,6 +352,26 @@ a.btn-sm:hover {
   color: var(--accent);
 }
 
+.badge.status-placed {
+  background: #fff4e0;
+  color: #9a5b00;
+}
+
+.badge.status-approved {
+  background: #e7f0fd;
+  color: #2457a6;
+}
+
+.badge.status-dispatched {
+  background: #efe9fb;
+  color: #5b3fa0;
+}
+
+.badge.status-delivered {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
 .pager {
   display: flex;
   align-items: center;
