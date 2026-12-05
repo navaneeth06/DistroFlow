@@ -62,15 +62,8 @@ public class ProductsController : ControllerBase
     [HttpPut("{id:guid}/image")]
     [Authorize(Roles = EmployeeRoles.Administrator)]
     [RequestSizeLimit(2 * ImageFiles.MaxBytes)]
-    public async Task<IActionResult> UploadImage(Guid id, IFormFile? file, CancellationToken cancellationToken)
-    {
-        if (file is null)
-            return this.ToActionResult(await _productService.SetImageAsync(id, [], cancellationToken));
-
-        using var buffer = new MemoryStream();
-        await file.CopyToAsync(buffer, cancellationToken);
-        return this.ToActionResult(await _productService.SetImageAsync(id, buffer.ToArray(), cancellationToken));
-    }
+    public async Task<IActionResult> UploadImage(Guid id, IFormFile? file, CancellationToken cancellationToken) =>
+        this.ToActionResult(await _productService.SetImageAsync(id, await file.ReadBytesAsync(cancellationToken), cancellationToken));
 
     [HttpDelete("{id:guid}/image")]
     [Authorize(Roles = EmployeeRoles.Administrator)]

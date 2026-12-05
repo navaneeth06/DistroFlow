@@ -1,5 +1,6 @@
 using System.Text;
 using DistroFlow.Application.Common;
+using DistroFlow.Application.Errors;
 
 namespace DistroFlow.UnitTests.Common;
 
@@ -24,5 +25,17 @@ public class ImageFilesTests
     public void Rejects_anything_else(string content)
     {
         Assert.Null(ImageFiles.DetectExtension(Encoding.ASCII.GetBytes(content)));
+    }
+
+    [Fact]
+    public void Check_returns_the_extension_or_why_the_file_was_refused()
+    {
+        var tooLarge = new byte[ImageFiles.MaxBytes + 1];
+        Png.CopyTo(tooLarge, 0);
+
+        Assert.Equal(".png", ImageFiles.Check(Png).Value);
+        Assert.Equal(ImageErrors.Missing, ImageFiles.Check([]).Error);
+        Assert.Equal(ImageErrors.TooLarge, ImageFiles.Check(tooLarge).Error);
+        Assert.Equal(ImageErrors.NotSupported, ImageFiles.Check(Encoding.ASCII.GetBytes("<svg/>")).Error);
     }
 }

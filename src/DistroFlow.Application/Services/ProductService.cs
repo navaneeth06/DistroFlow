@@ -106,21 +106,16 @@ public class ProductService : IProductService
         byte[] content,
         CancellationToken cancellationToken = default)
     {
-        if (content.Length == 0)
-            return ProductErrors.ImageMissing;
-        if (content.Length > ImageFiles.MaxBytes)
-            return ProductErrors.ImageTooLarge;
-
-        var extension = ImageFiles.DetectExtension(content);
-        if (extension is null)
-            return ProductErrors.ImageNotSupported;
+        var image = ImageFiles.Check(content);
+        if (!image.IsSuccess)
+            return image.Error!;
 
         var product = await _productRepository.GetByIdAsync(id, cancellationToken);
         if (product is null)
             return ProductErrors.NotFound;
 
         var oldKey = product.ImageKey;
-        product.ImageKey = await _fileStorage.SaveAsync(content, extension, cancellationToken);
+        product.ImageKey = await _fileStorage.SaveAsync(content, image.Value, cancellationToken);
         product.UpdatedAtUtc = DateTime.UtcNow;
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
