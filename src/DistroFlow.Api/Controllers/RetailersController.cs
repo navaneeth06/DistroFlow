@@ -33,6 +33,10 @@ public class RetailersController : ControllerBase
     public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken) =>
         this.ToActionResult(await _retailerService.GetByIdAsync(id, cancellationToken));
 
+    [HttpGet("{id:guid}/balance")]
+    public async Task<IActionResult> GetBalance(Guid id, CancellationToken cancellationToken) =>
+        this.ToActionResult(await _retailerService.GetBalanceAsync(id, cancellationToken));
+
     [HttpPost]
     [Authorize(Roles = Managers)]
     public async Task<IActionResult> Create(

@@ -151,7 +151,7 @@ public class OrderService : IOrderService
             order.AddLine(product, line.Quantity, unitPrice, benefit);
         }
 
-        var outstanding = await _orderRepository.SumOpenOrderTotalsAsync(retailer.Id, cancellationToken);
+        var outstanding = (await _retailerRepository.GetBalanceAsync(retailer.Id, now, cancellationToken)).Outstanding;
         if (outstanding + order.Total > retailer.CreditLimit)
             return OrderErrors.CreditLimitExceeded(retailer.CreditLimit - outstanding, order.Total);
 

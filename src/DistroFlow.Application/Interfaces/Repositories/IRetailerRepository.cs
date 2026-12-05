@@ -1,4 +1,5 @@
 using DistroFlow.Application.Common;
+using DistroFlow.Domain.Billing;
 using DistroFlow.Domain.Entities;
 
 namespace DistroFlow.Application.Interfaces.Repositories;
@@ -20,6 +21,9 @@ public interface IRetailerRepository
 
     // Across all distributors: the caller has a link, not a tenant yet.
     Task<Retailer?> FindByOrderLinkHashAsync(string tokenHash, CancellationToken cancellationToken = default);
+
+    // Sums of the retailer's open orders, invoices and payments; the rules live in RetailerBalance.
+    Task<RetailerBalance> GetBalanceAsync(Guid retailerId, DateTime utcNow, CancellationToken cancellationToken = default);
 
     // SELECT ... FOR UPDATE on the retailer row, held until the transaction ends.
     Task LockForUpdateAsync(Guid tenantId, Guid retailerId, CancellationToken cancellationToken = default);
