@@ -32,7 +32,7 @@ public class AuthSetPasswordTests : IClassFixture<ApiIntegrationTestFactory>
     {
         var admin = await TestAuth.RegisterAndLoginAsync(_anonymous);
         var invitee = await InviteAsync(admin, EmployeeRoles.DispatchStaff);
-        var (userId, token) = _factory.Emails.SetPasswordLinkTo(invitee.Email);
+        var (userId, token) = await _factory.Emails.SetPasswordLinkToAsync(invitee.Email);
 
         var response = await SetPasswordAsync(userId, token, NewPassword);
 
@@ -52,7 +52,7 @@ public class AuthSetPasswordTests : IClassFixture<ApiIntegrationTestFactory>
     {
         var admin = await TestAuth.RegisterAndLoginAsync(_anonymous);
         var invitee = await InviteAsync(admin, EmployeeRoles.SalesStaff);
-        var (userId, token) = _factory.Emails.SetPasswordLinkTo(invitee.Email);
+        var (userId, token) = await _factory.Emails.SetPasswordLinkToAsync(invitee.Email);
 
         await SetPasswordAsync(userId, token, NewPassword);
 
@@ -66,7 +66,7 @@ public class AuthSetPasswordTests : IClassFixture<ApiIntegrationTestFactory>
     {
         var admin = await TestAuth.RegisterAndLoginAsync(_anonymous);
         var invitee = await InviteAsync(admin, EmployeeRoles.SalesStaff);
-        var (userId, token) = _factory.Emails.SetPasswordLinkTo(invitee.Email);
+        var (userId, token) = await _factory.Emails.SetPasswordLinkToAsync(invitee.Email);
 
         var first = await SetPasswordAsync(userId, token, NewPassword);
         var second = await SetPasswordAsync(userId, token, "Sec0nd!Passw0rd");
@@ -81,7 +81,7 @@ public class AuthSetPasswordTests : IClassFixture<ApiIntegrationTestFactory>
     {
         var admin = await TestAuth.RegisterAndLoginAsync(_anonymous);
         var invitee = await InviteAsync(admin, EmployeeRoles.SalesStaff);
-        var (userId, token) = _factory.Emails.SetPasswordLinkTo(invitee.Email);
+        var (userId, token) = await _factory.Emails.SetPasswordLinkToAsync(invitee.Email);
 
         var tampered = await SetPasswordAsync(userId, token[..^4] + "AAAA", NewPassword);
         var unknownUser = await SetPasswordAsync(Guid.CreateVersion7(), token, NewPassword);
@@ -97,7 +97,7 @@ public class AuthSetPasswordTests : IClassFixture<ApiIntegrationTestFactory>
     {
         var admin = await TestAuth.RegisterAndLoginAsync(_anonymous);
         var invitee = await InviteAsync(admin, EmployeeRoles.SalesStaff);
-        var (userId, token) = _factory.Emails.SetPasswordLinkTo(invitee.Email);
+        var (userId, token) = await _factory.Emails.SetPasswordLinkToAsync(invitee.Email);
 
         var weak = await SetPasswordAsync(userId, token, "weakpassword");
         var retry = await SetPasswordAsync(userId, token, NewPassword);
@@ -131,7 +131,7 @@ public class AuthSetPasswordTests : IClassFixture<ApiIntegrationTestFactory>
     {
         var admin = await TestAuth.RegisterAndLoginAsync(_anonymous);
         var invitee = await InviteAsync(admin, EmployeeRoles.SalesStaff);
-        var (userId, token) = _factory.Emails.SetPasswordLinkTo(invitee.Email);
+        var (userId, token) = await _factory.Emails.SetPasswordLinkToAsync(invitee.Email);
 
         await using (var scope = _factory.Services.CreateAsyncScope())
         {
@@ -159,7 +159,7 @@ public class AuthSetPasswordTests : IClassFixture<ApiIntegrationTestFactory>
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
 
         var employeeId = (await response.Content.ReadFromJsonAsync<JsonElement>())
-            .GetProperty("employee").GetProperty("id").GetGuid();
+            .GetProperty("id").GetGuid();
         return new Invitee(employeeId, email);
     }
 

@@ -58,5 +58,5 @@ public class EmployeesController : ControllerBase
 
     [HttpPost("{id:guid}/resend-invite")]
     public async Task<IActionResult> ResendInvite(Guid id, CancellationToken cancellationToken) =>
-        this.ToActionResult(await _employeeService.ResendInviteAsync(id, cancellationToken));
+        this.ToAcceptedResult(await _employeeService.ResendInviteAsync(id, cancellationToken));
 }
