@@ -1,7 +1,10 @@
 namespace DistroFlow.Domain.Entities;
 
-// More states and their allowed transitions come with the order lifecycle.
 public enum OrderStatus
 {
-    Placed = 1
+    Placed = 1,
+    Approved = 2,
+    Dispatched = 3,
+    Delivered = 4,
+    Cancelled = 5
 }

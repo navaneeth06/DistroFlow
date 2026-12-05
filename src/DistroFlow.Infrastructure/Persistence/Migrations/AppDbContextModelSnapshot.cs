@@ -126,6 +126,12 @@ namespace DistroFlow.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
                     b.HasKey("Id");
 
                     b.HasIndex("RetailerId", "Status");
@@ -137,6 +143,8 @@ namespace DistroFlow.Infrastructure.Persistence.Migrations
 
                     b.ToTable("Orders", t =>
                         {
+                            t.HasCheckConstraint("CK_Orders_Status", "\"Status\" IN ('Placed', 'Approved', 'Dispatched', 'Delivered', 'Cancelled')");
+
                             t.HasCheckConstraint("CK_Orders_Totals", "\"Subtotal\" >= 0 AND \"DiscountTotal\" >= 0 AND \"Total\" = \"Subtotal\" - \"DiscountTotal\" AND \"Total\" >= 0");
                         });
                 });

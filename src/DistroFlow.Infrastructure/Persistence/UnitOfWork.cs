@@ -29,6 +29,10 @@ public class UnitOfWork : IUnitOfWork
         {
             throw new UniqueConstraintViolationException(constraintName, ex);
         }
+        catch (DbUpdateConcurrencyException ex)
+        {
+            throw new ConcurrencyConflictException(ex);
+        }
     }
 
     public async Task<ITransaction> BeginTransactionAsync(CancellationToken cancellationToken = default)

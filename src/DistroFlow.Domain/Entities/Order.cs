@@ -4,6 +4,14 @@ namespace DistroFlow.Domain.Entities;
 
 public class Order
 {
+    // The only moves an order can make. Delivered and Cancelled are final.
+    private static readonly Dictionary<OrderStatus, OrderStatus[]> AllowedMoves = new()
+    {
+        [OrderStatus.Placed] = [OrderStatus.Approved, OrderStatus.Cancelled],
+        [OrderStatus.Approved] = [OrderStatus.Dispatched, OrderStatus.Cancelled],
+        [OrderStatus.Dispatched] = [OrderStatus.Delivered]
+    };
+
     private readonly List<OrderLine> _lines = [];
 
     public Guid Id { get; set; } = Guid.CreateVersion7();
@@ -69,5 +77,16 @@ public class Order
         Total = Subtotal - DiscountTotal;
 
         return line;
+    }
+
+    public bool CanMoveTo(OrderStatus next) =>
+        AllowedMoves.TryGetValue(Status, out var moves) && moves.Contains(next);
+
+    public void MoveTo(OrderStatus next)
+    {
+        if (!CanMoveTo(next))
+            throw new InvalidOperationException($"An order cannot move from {Status} to {next}.");
+
+        Status = next;
     }
 }

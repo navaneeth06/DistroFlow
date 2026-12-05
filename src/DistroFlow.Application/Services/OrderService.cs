@@ -59,6 +59,32 @@ public class OrderService : IOrderService
         return MapToDetails(order);
     }
 
+    public async Task<Result<OrderDetailsResponse>> MoveAsync(
+        Guid id,
+        OrderStatus next,
+        CancellationToken cancellationToken = default)
+    {
+        var order = await _orderRepository.GetByIdAsync(id, cancellationToken);
+        if (order is null)
+            return OrderErrors.NotFound;
+
+        if (!order.CanMoveTo(next))
+            return OrderErrors.CannotMove(order.Status, next);
+
+        order.MoveTo(next);
+
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch (ConcurrencyConflictException)
+        {
+            return OrderErrors.ChangedByAnotherUser;
+        }
+
+        return MapToDetails(order);
+    }
+
     public async Task<Result<OrderDetailsResponse>> PlaceAsync(
         Guid retailerId,
         IReadOnlyList<PlaceOrderLineRequest> lines,
