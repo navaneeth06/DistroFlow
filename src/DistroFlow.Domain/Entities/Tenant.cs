@@ -18,6 +18,8 @@ public class Tenant
 
     public string TimeZoneId { get; set; } = "Asia/Kolkata";
 
+    public string? LogoKey { get; set; }
+
     public bool IsActive { get; set; } = true;
 
     // Only changed by the database, when an order takes the next number.

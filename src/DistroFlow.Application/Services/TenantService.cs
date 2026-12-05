@@ -5,6 +5,7 @@ using DistroFlow.Application.Interfaces.Identity;
 using DistroFlow.Application.Interfaces.Persistence;
 using DistroFlow.Application.Interfaces.Repositories;
 using DistroFlow.Application.Interfaces.Services;
+using DistroFlow.Application.Interfaces.Storage;
 using DistroFlow.Domain.Entities;
 
 namespace DistroFlow.Application.Services;
@@ -14,15 +15,18 @@ public class TenantService : ITenantService
     private readonly ITenantRepository _tenantRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICurrentTenant _currentTenant;
+    private readonly IFileStorage _fileStorage;
 
     public TenantService(
         ITenantRepository tenantRepository,
         IUnitOfWork unitOfWork,
-        ICurrentTenant currentTenant)
+        ICurrentTenant currentTenant,
+        IFileStorage fileStorage)
     {
         _tenantRepository = tenantRepository;
         _unitOfWork = unitOfWork;
         _currentTenant = currentTenant;
+        _fileStorage = fileStorage;
     }
 
     public async Task<Result<TenantResponse>> GetCurrentAsync(CancellationToken cancellationToken = default)
@@ -56,7 +60,47 @@ public class TenantService : ITenantService
         return MapToResponse(tenant);
     }
 
-    private static TenantResponse MapToResponse(Tenant tenant) => new()
+    public async Task<Result<TenantResponse>> SetLogoAsync(byte[] content, CancellationToken cancellationToken = default)
+    {
+        var image = ImageFiles.Check(content);
+        if (!image.IsSuccess)
+            return image.Error!;
+
+        var tenant = await _tenantRepository.GetByIdAsync(_currentTenant.RequireTenantId(), cancellationToken);
+        if (tenant is null)
+            return TenantErrors.NotFound;
+
+        var oldKey = tenant.LogoKey;
+        tenant.LogoKey = await _fileStorage.SaveAsync(content, image.Value, cancellationToken);
+        tenant.UpdatedAtUtc = DateTime.UtcNow;
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        // Delete only after the save, so the tenant never points at a missing file.
+        if (oldKey is not null)
+            await _fileStorage.DeleteAsync(oldKey, cancellationToken);
+
+        return MapToResponse(tenant);
+    }
+
+    public async Task<Result<TenantResponse>> RemoveLogoAsync(CancellationToken cancellationToken = default)
+    {
+        var tenant = await _tenantRepository.GetByIdAsync(_currentTenant.RequireTenantId(), cancellationToken);
+        if (tenant is null)
+            return TenantErrors.NotFound;
+
+        var oldKey = tenant.LogoKey;
+        if (oldKey is null)
+            return MapToResponse(tenant);
+
+        tenant.LogoKey = null;
+        tenant.UpdatedAtUtc = DateTime.UtcNow;
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        await _fileStorage.DeleteAsync(oldKey, cancellationToken);
+
+        return MapToResponse(tenant);
+    }
+
+    private TenantResponse MapToResponse(Tenant tenant) => new()
     {
         Id = tenant.Id,
         Name = tenant.Name,
@@ -66,6 +110,7 @@ public class TenantService : ITenantService
         InvoicePrefix = tenant.InvoicePrefix,
         FiscalYearStartMonth = tenant.FiscalYearStartMonth,
         TimeZoneId = tenant.TimeZoneId,
+        LogoUrl = tenant.LogoKey is null ? null : _fileStorage.GetUrl(tenant.LogoKey),
         IsActive = tenant.IsActive,
         CreatedAtUtc = tenant.CreatedAtUtc,
         UpdatedAtUtc = tenant.UpdatedAtUtc

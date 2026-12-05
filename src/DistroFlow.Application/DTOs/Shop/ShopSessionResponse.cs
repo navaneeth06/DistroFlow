@@ -13,4 +13,6 @@ public class ShopSessionResponse
     public string RetailerName { get; set; } = string.Empty;
 
     public string DistributorName { get; set; } = string.Empty;
+
+    public string? DistributorLogoUrl { get; set; }
 }

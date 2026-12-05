@@ -515,6 +515,10 @@ namespace DistroFlow.Infrastructure.Persistence.Migrations
                     b.Property<int>("LastOrderNumber")
                         .HasColumnType("integer");
 
+                    b.Property<string>("LogoKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
