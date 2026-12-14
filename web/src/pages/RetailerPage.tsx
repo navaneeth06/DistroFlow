@@ -1,6 +1,7 @@
 import { Link, useParams } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
 import { hasAnyRole, Roles } from '../auth/roles'
+import AccountPanel from '../components/AccountPanel'
 import BackLink from '../components/BackLink'
 import CreditLimitForm from '../components/CreditLimitForm'
 import OrderLinkPanel from '../components/OrderLinkPanel'
@@ -57,6 +58,7 @@ export default function RetailerPage() {
         </dl>
       </div>
 
+      <AccountPanel retailerId={retailer.id} />
       {canManage && <OrderLinkPanel retailer={retailer} onChanged={reload} />}
       {canSetCredit && <CreditLimitForm retailer={retailer} onSaved={reload} />}
     </>

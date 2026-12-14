@@ -657,6 +657,29 @@ button.secondary:disabled:hover {
   flex: 1;
 }
 
+.account-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin: 0 0 20px;
+}
+
+.account-figures dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.account-figures dd {
+  margin: 2px 0 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.section h3 {
+  margin: 20px 0 8px;
+  font-size: 14px;
+}
+
 .new-link {
   margin-top: 8px;
   padding: 16px;
