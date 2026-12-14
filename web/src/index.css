@@ -1268,3 +1268,33 @@ tfoot td {
   font-weight: 600;
   border-top: 1px solid var(--border);
 }
+
+/* Dashboard */
+
+.dashboard-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px;
+}
+
+a.dashboard-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+a.dashboard-card:hover {
+  border-color: var(--accent);
+}
+
+.dashboard-card strong {
+  font-size: 28px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard-card .alert-value {
+  color: var(--danger);
+}

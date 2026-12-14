@@ -21,6 +21,7 @@ export default function Layout() {
           </span>
         )}
         <nav>
+          <NavLink to="/dashboard">Dashboard</NavLink>
           <NavLink to="/products">Products</NavLink>
           <NavLink to="/price-lists">Price lists</NavLink>
           <NavLink to="/retailers">Retailers</NavLink>

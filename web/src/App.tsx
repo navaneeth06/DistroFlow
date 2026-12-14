@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { AuthProvider } from './auth/AuthProvider'
 import { RequireAuth } from './auth/RequireAuth'
 import Layout from './components/Layout'
+import DashboardPage from './pages/DashboardPage'
 import EmployeePage from './pages/EmployeePage'
 import EmployeesPage from './pages/EmployeesPage'
 import InviteEmployeePage from './pages/InviteEmployeePage'
@@ -36,7 +37,8 @@ export default function App() {
               </RequireAuth>
             }
           >
-            <Route index element={<Navigate to="/products" replace />} />
+            <Route index element={<Navigate to="/dashboard" replace />} />
+            <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/products" element={<ProductsPage />} />
             <Route path="/products/new" element={<ProductFormPage />} />
             <Route path="/products/:id/edit" element={<ProductFormPage />} />
