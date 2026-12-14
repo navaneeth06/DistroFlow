@@ -1256,3 +1256,10 @@ button.danger-text {
   justify-content: flex-end;
   gap: 8px;
 }
+
+/* Reports */
+
+td.overdue {
+  color: var(--danger);
+  font-weight: 500;
+}

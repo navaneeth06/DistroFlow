@@ -133,6 +133,12 @@ export type RetailerBalance = {
   availableCredit: number
 }
 
+export type OutstandingReportRow = RetailerBalance & {
+  retailerId: string
+  code: string
+  name: string
+}
+
 export type Invoice = {
   id: string
   invoiceNumber: string

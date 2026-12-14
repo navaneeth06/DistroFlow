@@ -8,6 +8,7 @@ import type { TenantContext } from '../lib/useTenant'
 export default function Layout() {
   const { session, signOut } = useAuth()
   const isAdmin = hasAnyRole(session?.roles, Roles.Administrator)
+  const canSeeReports = hasAnyRole(session?.roles, Roles.Administrator, Roles.AccountsStaff)
   const { data: tenant, reload: reloadTenant } = useFetch<Tenant>('/tenant')
 
   return (
@@ -24,6 +25,7 @@ export default function Layout() {
           <NavLink to="/price-lists">Price lists</NavLink>
           <NavLink to="/retailers">Retailers</NavLink>
           <NavLink to="/orders">Orders</NavLink>
+          {canSeeReports && <NavLink to="/reports">Reports</NavLink>}
           {isAdmin && <NavLink to="/employees">Employees</NavLink>}
           {isAdmin && <NavLink to="/settings">Settings</NavLink>}
         </nav>
