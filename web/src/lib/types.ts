@@ -139,6 +139,21 @@ export type OutstandingReportRow = RetailerBalance & {
   name: string
 }
 
+export type SalesReportRow = {
+  productId: string
+  sku: string
+  productName: string
+  quantity: number
+  freeQuantity: number
+  revenue: number
+}
+
+export type SalesReport = {
+  from: string
+  to: string
+  rows: SalesReportRow[]
+}
+
 export type Invoice = {
   id: string
   invoiceNumber: string
