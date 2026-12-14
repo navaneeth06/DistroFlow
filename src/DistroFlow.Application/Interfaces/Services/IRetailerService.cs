@@ -10,6 +10,8 @@ public interface IRetailerService
 
     Task<Result<RetailerResponse>> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
+    Task<Result<RetailerBalanceResponse>> GetBalanceAsync(Guid id, CancellationToken cancellationToken = default);
+
     Task<Result<RetailerResponse>> CreateAsync(RetailerRequest request, CancellationToken cancellationToken = default);
 
     Task<Result<RetailerResponse>> UpdateAsync(

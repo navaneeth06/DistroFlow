@@ -27,10 +27,10 @@ public class OrderRepository : IOrderRepository
             .ThenByDescending(o => o.Id)
             .ToPagedResultAsync(page, pageSize, cancellationToken);
 
-    public Task<decimal> SumOpenOrderTotalsAsync(Guid retailerId, CancellationToken cancellationToken = default) =>
+    public Task<Order?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
         _dbContext.Orders
-            .Where(o => o.RetailerId == retailerId && o.Status == OrderStatus.Placed)
-            .SumAsync(o => o.Total, cancellationToken);
+            .Include(o => o.Lines)
+            .SingleOrDefaultAsync(o => o.Id == id, cancellationToken);
 
     public Task<Order?> GetByIdReadOnlyAsync(Guid id, CancellationToken cancellationToken = default) =>
         _dbContext.Orders

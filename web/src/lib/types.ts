@@ -16,6 +16,9 @@ export type Product = {
   brand: string | null
   category: string | null
   imageUrl: string | null
+  stockOnHand: number
+  stockReserved: number
+  stockAvailable: number
   isActive: boolean
 }
 
@@ -51,11 +54,13 @@ export type Retailer = {
   orderLinkCreatedAtUtc: string | null
 }
 
+export type OrderStatus = 'Placed' | 'Approved' | 'Dispatched' | 'Delivered' | 'Cancelled'
+
 export type Order = {
   id: string
   orderNumber: string
   retailerId: string
-  status: string
+  status: OrderStatus
   subtotal: number
   discountTotal: number
   total: number
@@ -105,3 +110,15 @@ export type CatalogueProduct = {
 export type FacetCount = { value: string; count: number }
 
 export type CatalogueFacets = { brands: FacetCount[]; categories: FacetCount[] }
+
+export type Tenant = {
+  id: string
+  name: string
+  email: string | null
+  phone: string | null
+  currencyCode: string
+  invoicePrefix: string
+  fiscalYearStartMonth: number
+  timeZoneId: string
+  logoUrl: string | null
+}

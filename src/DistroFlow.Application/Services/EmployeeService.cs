@@ -10,7 +10,6 @@ using DistroFlow.Application.Interfaces.Repositories;
 using DistroFlow.Application.Interfaces.Services;
 using DistroFlow.Domain.Constants;
 using DistroFlow.Domain.Entities;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace DistroFlow.Application.Services;
@@ -24,9 +23,8 @@ public class EmployeeService : IEmployeeService
     private readonly IIdentityService _identityService;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICurrentTenant _currentTenant;
-    private readonly IEmailSender _emailSender;
+    private readonly IEmailQueue _emailQueue;
     private readonly FrontendOptions _frontend;
-    private readonly ILogger<EmployeeService> _logger;
 
     public EmployeeService(
         IEmployeeRepository employeeRepository,
@@ -34,18 +32,16 @@ public class EmployeeService : IEmployeeService
         IIdentityService identityService,
         IUnitOfWork unitOfWork,
         ICurrentTenant currentTenant,
-        IEmailSender emailSender,
-        IOptions<FrontendOptions> frontendOptions,
-        ILogger<EmployeeService> logger)
+        IEmailQueue emailQueue,
+        IOptions<FrontendOptions> frontendOptions)
     {
         _employeeRepository = employeeRepository;
         _tenantRepository = tenantRepository;
         _identityService = identityService;
         _unitOfWork = unitOfWork;
         _currentTenant = currentTenant;
-        _emailSender = emailSender;
+        _emailQueue = emailQueue;
         _frontend = frontendOptions.Value;
-        _logger = logger;
     }
 
     public async Task<PagedResult<EmployeeResponse>> ListAsync(
@@ -69,7 +65,7 @@ public class EmployeeService : IEmployeeService
         return MapToResponse(employee, await LoadLoginAsync(employee.UserId, cancellationToken));
     }
 
-    public async Task<Result<InviteEmployeeResponse>> InviteAsync(
+    public async Task<Result<EmployeeResponse>> InviteAsync(
         InviteEmployeeRequest request,
         CancellationToken cancellationToken = default)
     {
@@ -116,14 +112,10 @@ public class EmployeeService : IEmployeeService
             await transaction.CommitAsync(cancellationToken);
         }
 
-        // Sent after commit: if it fails the employee still exists and the invite can be resent.
-        var emailSent = await TrySendInvitationAsync(employee, userId, request.Email, tenant.Name, cancellationToken);
+        // Queued after commit, so the email never points at an employee that was rolled back.
+        await QueueInvitationAsync(employee, userId, request.Email, tenant.Name, cancellationToken);
 
-        return new InviteEmployeeResponse
-        {
-            Employee = MapToResponse(employee, await LoadLoginAsync(userId, cancellationToken)),
-            InviteEmailSent = emailSent
-        };
+        return MapToResponse(employee, await LoadLoginAsync(userId, cancellationToken));
     }
 
     public async Task<Result<EmployeeResponse>> UpdateAsync(
@@ -258,7 +250,7 @@ public class EmployeeService : IEmployeeService
         return MapToResponse(employee, await LoadLoginAsync(userId, cancellationToken));
     }
 
-    public async Task<Result<ResendInviteResponse>> ResendInviteAsync(
+    public async Task<Result> ResendInviteAsync(
         Guid employeeId,
         CancellationToken cancellationToken = default)
     {
@@ -278,35 +270,24 @@ public class EmployeeService : IEmployeeService
         var email = (await LoadLoginAsync(userId, cancellationToken))?.Email
             ?? throw new InvalidOperationException($"Login {userId} has no email.");
 
-        var sent = await TrySendInvitationAsync(employee, userId, email, tenant.Name, cancellationToken);
-        return new ResendInviteResponse { InviteEmailSent = sent };
+        await QueueInvitationAsync(employee, userId, email, tenant.Name, cancellationToken);
+        return Result.Success();
     }
 
-    private async Task<bool> TrySendInvitationAsync(
+    private async Task QueueInvitationAsync(
         Employee employee,
         Guid userId,
         string email,
         string distributorName,
         CancellationToken cancellationToken)
     {
-        try
-        {
-            var token = await _identityService.GeneratePasswordSetupTokenAsync(userId, cancellationToken);
-            var link = $"{_frontend.BaseUrl.TrimEnd('/')}/set-password" +
-                       $"?userId={userId}&token={Uri.EscapeDataString(token)}";
+        var token = await _identityService.GeneratePasswordSetupTokenAsync(userId, cancellationToken);
+        var link = $"{_frontend.BaseUrl.TrimEnd('/')}/set-password" +
+                   $"?userId={userId}&token={Uri.EscapeDataString(token)}";
 
-            await _emailSender.SendAsync(
-                InvitationEmail.Create(email, employee.FullName, distributorName, link),
-                cancellationToken);
-
-            return true;
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            // Logged and reported to the caller as InviteEmailSent = false. No email in the log (personal data).
-            _logger.LogError(ex, "Invitation email for employee {EmployeeId} could not be sent", employee.Id);
-            return false;
-        }
+        await _emailQueue.QueueAsync(
+            InvitationEmail.Create(email, employee.FullName, distributorName, link),
+            cancellationToken);
     }
 
     private async Task<LoginInfo?> LoadLoginAsync(Guid? userId, CancellationToken cancellationToken)

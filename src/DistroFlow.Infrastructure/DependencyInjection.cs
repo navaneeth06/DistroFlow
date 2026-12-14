@@ -49,6 +49,9 @@ public static class DependencyInjection
             .ValidateOnStart();
 
         services.AddScoped<IEmailSender, SmtpEmailSender>();
+        services.AddSingleton<EmailQueue>();
+        services.AddSingleton<IEmailQueue>(sp => sp.GetRequiredService<EmailQueue>());
+        services.AddHostedService<EmailSendingService>();
     }
 
     private static void AddPersistence(this IServiceCollection services, IConfiguration configuration)
@@ -68,6 +71,9 @@ public static class DependencyInjection
         services.AddScoped<IRetailerRepository, RetailerRepository>();
         services.AddScoped<ISchemeRepository, SchemeRepository>();
         services.AddScoped<IOrderRepository, OrderRepository>();
+        services.AddScoped<IInvoiceRepository, InvoiceRepository>();
+        services.AddScoped<IPaymentRepository, PaymentRepository>();
+        services.AddScoped<IReportRepository, ReportRepository>();
     }
 
     private static void AddIdentityServices(this IServiceCollection services)

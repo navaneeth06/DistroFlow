@@ -1,14 +1,50 @@
+import { useState } from 'react'
 import { Link, useParams } from 'react-router'
+import { useAuth } from '../auth/AuthContext'
+import { hasAnyRole, Roles } from '../auth/roles'
 import BackLink from '../components/BackLink'
+import OrderStatusBadge from '../components/OrderStatusBadge'
+import { errorMessage, request } from '../lib/api'
 import { formatDateTime } from '../lib/dates'
 import { formatMoney } from '../lib/money'
-import type { OrderDetails, Retailer } from '../lib/types'
+import type { OrderDetails, OrderStatus, Retailer } from '../lib/types'
 import { useFetch } from '../lib/useFetch'
+
+// Mirrors the allowed moves and roles on the API, only to decide which buttons to show.
+const actions: { path: string; label: string; from: OrderStatus[]; roles: string[]; confirm?: string }[] = [
+  { path: 'approve', label: 'Approve', from: ['Placed'], roles: [Roles.Administrator, Roles.Approver] },
+  { path: 'dispatch', label: 'Mark dispatched', from: ['Approved'], roles: [Roles.Administrator, Roles.DispatchStaff] },
+  { path: 'deliver', label: 'Mark delivered', from: ['Dispatched'], roles: [Roles.Administrator, Roles.DispatchStaff] },
+  {
+    path: 'cancel',
+    label: 'Cancel order',
+    from: ['Placed', 'Approved'],
+    roles: [Roles.Administrator, Roles.Approver],
+    confirm: 'Cancel this order? Its stock goes back on sale.',
+  },
+]
 
 export default function OrderPage() {
   const { id } = useParams()
-  const { data: order, error } = useFetch<OrderDetails>(`/orders/${id}`)
+  const { session } = useAuth()
+  const { data: order, error, reload } = useFetch<OrderDetails>(`/orders/${id}`)
   const { data: retailer } = useFetch<Retailer>(order ? `/retailers/${order.retailerId}` : null)
+  const [actionError, setActionError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function run(path: string, confirmText?: string) {
+    if (confirmText && !confirm(confirmText)) return
+    setActionError('')
+    setBusy(true)
+    try {
+      await request(`/orders/${id}/${path}`, { method: 'POST' })
+      reload()
+    } catch (err) {
+      setActionError(errorMessage(err))
+    } finally {
+      setBusy(false)
+    }
+  }
 
   if (error) return <p className="error">{error}</p>
   if (!order) return <p className="muted">Loading…</p>
@@ -19,14 +55,28 @@ export default function OrderPage() {
         <div>
           <BackLink to="/orders">Back to orders</BackLink>
           <h1>
-            {order.orderNumber} <span className="badge ok">{order.status}</span>
+            {order.orderNumber} <OrderStatusBadge status={order.status} />
           </h1>
           <p className="subtitle">
             {retailer ? <Link to={`/retailers/${retailer.id}`}>{retailer.name}</Link> : '…'} · placed{' '}
             {formatDateTime(order.placedAtUtc)}
           </p>
         </div>
+        <span className="spacer" />
+        {actions
+          .filter(a => a.from.includes(order.status) && hasAnyRole(session?.roles, ...a.roles))
+          .map(a => (
+            <button
+              key={a.path}
+              className={a.path === 'cancel' ? 'secondary danger-text' : undefined}
+              disabled={busy}
+              onClick={() => run(a.path, a.confirm)}
+            >
+              {a.label}
+            </button>
+          ))}
       </div>
+      {actionError && <p className="error">{actionError}</p>}
 
       <div className="card">
         <table>

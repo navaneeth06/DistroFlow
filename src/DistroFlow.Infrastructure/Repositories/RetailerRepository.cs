@@ -1,5 +1,6 @@
 using DistroFlow.Application.Common;
 using DistroFlow.Application.Interfaces.Repositories;
+using DistroFlow.Domain.Billing;
 using DistroFlow.Domain.Entities;
 using DistroFlow.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -52,6 +53,27 @@ public class RetailerRepository : IRetailerRepository
             .IgnoreQueryFilters()
             .AsNoTracking()
             .SingleOrDefaultAsync(r => r.OrderLinkTokenHash == tokenHash, cancellationToken);
+
+    public async Task<RetailerBalance> GetBalanceAsync(
+        Guid retailerId,
+        DateTime utcNow,
+        CancellationToken cancellationToken = default)
+    {
+        // Dispatched and delivered orders are counted through their invoices, so only these two here.
+        var unbilled = await _dbContext.Orders
+            .Where(o => o.RetailerId == retailerId && (o.Status == OrderStatus.Placed || o.Status == OrderStatus.Approved))
+            .SumAsync(o => o.Total, cancellationToken);
+
+        var invoices = _dbContext.Invoices.Where(i => i.RetailerId == retailerId);
+        var invoiced = await invoices.SumAsync(i => i.Amount, cancellationToken);
+        var pastDue = await invoices.Where(i => i.DueAtUtc < utcNow).SumAsync(i => i.Amount, cancellationToken);
+
+        var paid = await _dbContext.Payments
+            .Where(p => p.RetailerId == retailerId)
+            .SumAsync(p => p.Amount, cancellationToken);
+
+        return new RetailerBalance(unbilled, invoiced, paid, pastDue);
+    }
 
     public async Task LockForUpdateAsync(
         Guid tenantId,

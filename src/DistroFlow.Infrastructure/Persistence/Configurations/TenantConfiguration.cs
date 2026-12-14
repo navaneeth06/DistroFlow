@@ -41,6 +41,8 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
 
         builder.Property(t => t.UpdatedAtUtc);
 
+        builder.Property(t => t.LogoKey).HasMaxLength(100);
+
         builder.ToTable(table =>
             table.HasCheckConstraint(
                 "CK_Tenants_FiscalYearStartMonth",

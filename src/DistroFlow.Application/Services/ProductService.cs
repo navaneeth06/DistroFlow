@@ -101,26 +101,45 @@ public class ProductService : IProductService
         return MapToResponse(product);
     }
 
+    public async Task<Result<ProductResponse>> SetStockAsync(
+        Guid id,
+        SetStockRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        // Locked so an order can't reserve stock between the check and the save.
+        await using var transaction = await _unitOfWork.BeginTransactionAsync(cancellationToken);
+        await _productRepository.LockForUpdateAsync(_currentTenant.RequireTenantId(), id, cancellationToken);
+
+        var product = await _productRepository.GetByIdAsync(id, cancellationToken);
+        if (product is null)
+            return ProductErrors.NotFound;
+
+        var quantity = request.StockOnHand!.Value;
+        if (quantity < product.StockReserved)
+            return ProductErrors.StockBelowReserved(product.StockReserved);
+
+        product.SetStockOnHand(quantity, DateTime.UtcNow);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return MapToResponse(product);
+    }
+
     public async Task<Result<ProductResponse>> SetImageAsync(
         Guid id,
         byte[] content,
         CancellationToken cancellationToken = default)
     {
-        if (content.Length == 0)
-            return ProductErrors.ImageMissing;
-        if (content.Length > ImageFiles.MaxBytes)
-            return ProductErrors.ImageTooLarge;
-
-        var extension = ImageFiles.DetectExtension(content);
-        if (extension is null)
-            return ProductErrors.ImageNotSupported;
+        var image = ImageFiles.Check(content);
+        if (!image.IsSuccess)
+            return image.Error!;
 
         var product = await _productRepository.GetByIdAsync(id, cancellationToken);
         if (product is null)
             return ProductErrors.NotFound;
 
         var oldKey = product.ImageKey;
-        product.ImageKey = await _fileStorage.SaveAsync(content, extension, cancellationToken);
+        product.ImageKey = await _fileStorage.SaveAsync(content, image.Value, cancellationToken);
         product.UpdatedAtUtc = DateTime.UtcNow;
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
@@ -184,6 +203,9 @@ public class ProductService : IProductService
         Brand = product.Brand,
         Category = product.Category,
         ImageUrl = product.ImageKey is null ? null : _fileStorage.GetUrl(product.ImageKey),
+        StockOnHand = product.StockOnHand,
+        StockReserved = product.StockReserved,
+        StockAvailable = product.StockAvailable,
         IsActive = product.IsActive,
         CreatedAtUtc = product.CreatedAtUtc,
         UpdatedAtUtc = product.UpdatedAtUtc

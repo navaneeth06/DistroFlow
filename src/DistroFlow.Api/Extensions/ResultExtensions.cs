@@ -17,6 +17,10 @@ public static class ResultExtensions
     public static IActionResult ToActionResult(this ControllerBase controller, Result result) =>
         result.IsSuccess ? controller.NoContent() : controller.ToProblem(result.Error!);
 
+    // 202: the work was accepted and finishes in the background.
+    public static IActionResult ToAcceptedResult(this ControllerBase controller, Result result) =>
+        result.IsSuccess ? controller.Accepted() : controller.ToProblem(result.Error!);
+
     private static IActionResult ToProblem(this ControllerBase controller, Error error)
     {
         if (error.FieldErrors is not null)

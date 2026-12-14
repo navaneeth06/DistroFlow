@@ -25,6 +25,11 @@ public interface IProductService
         ProductRequest request,
         CancellationToken cancellationToken = default);
 
+    Task<Result<ProductResponse>> SetStockAsync(
+        Guid id,
+        SetStockRequest request,
+        CancellationToken cancellationToken = default);
+
     // Replaces any existing image.
     Task<Result<ProductResponse>> SetImageAsync(Guid id, byte[] content, CancellationToken cancellationToken = default);
 

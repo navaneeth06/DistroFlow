@@ -13,6 +13,10 @@ public class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Ignore(o => o.OrderNumber);
 
         builder.Property(o => o.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
+
+        // Postgres's xmin system column changes on every update, so EF adds "WHERE xmin = <loaded value>"
+        // and a stale save updates 0 rows. Two staff moving the same order at once can't both win.
+        builder.Property<uint>("Version").IsRowVersion();
         builder.Property(o => o.Subtotal).HasPrecision(18, 2);
         builder.Property(o => o.DiscountTotal).HasPrecision(18, 2);
         builder.Property(o => o.Total).HasPrecision(18, 2);
@@ -37,8 +41,14 @@ public class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.HasIndex(o => new { o.TenantId, o.PlacedAtUtc });
         builder.HasIndex(o => new { o.RetailerId, o.Status });
 
-        builder.ToTable(table => table.HasCheckConstraint(
-            "CK_Orders_Totals",
-            "\"Subtotal\" >= 0 AND \"DiscountTotal\" >= 0 AND \"Total\" = \"Subtotal\" - \"DiscountTotal\" AND \"Total\" >= 0"));
+        builder.ToTable(table =>
+        {
+            table.HasCheckConstraint(
+                "CK_Orders_Totals",
+                "\"Subtotal\" >= 0 AND \"DiscountTotal\" >= 0 AND \"Total\" = \"Subtotal\" - \"DiscountTotal\" AND \"Total\" >= 0");
+            table.HasCheckConstraint(
+                "CK_Orders_Status",
+                "\"Status\" IN ('Placed', 'Approved', 'Dispatched', 'Delivered', 'Cancelled')");
+        });
     }
 }

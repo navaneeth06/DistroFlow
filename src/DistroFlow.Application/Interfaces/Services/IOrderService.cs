@@ -1,6 +1,7 @@
 using DistroFlow.Application.Common;
 using DistroFlow.Application.DTOs.Common;
 using DistroFlow.Application.DTOs.Orders;
+using DistroFlow.Domain.Entities;
 
 namespace DistroFlow.Application.Interfaces.Services;
 
@@ -15,4 +16,6 @@ public interface IOrderService
         Guid retailerId,
         IReadOnlyList<PlaceOrderLineRequest> lines,
         CancellationToken cancellationToken = default);
+
+    Task<Result<OrderDetailsResponse>> MoveAsync(Guid id, OrderStatus next, CancellationToken cancellationToken = default);
 }

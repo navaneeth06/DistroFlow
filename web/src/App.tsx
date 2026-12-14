@@ -16,6 +16,7 @@ import ProductsPage from './pages/ProductsPage'
 import RetailerFormPage from './pages/RetailerFormPage'
 import RetailerPage from './pages/RetailerPage'
 import RetailersPage from './pages/RetailersPage'
+import SettingsPage from './pages/SettingsPage'
 import SetPasswordPage from './pages/SetPasswordPage'
 import ShopPage from './pages/ShopPage'
 
@@ -50,6 +51,7 @@ export default function App() {
             <Route path="/employees" element={<EmployeesPage />} />
             <Route path="/employees/new" element={<InviteEmployeePage />} />
             <Route path="/employees/:id" element={<EmployeePage />} />
+            <Route path="/settings" element={<SettingsPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

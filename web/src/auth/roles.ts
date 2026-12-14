@@ -10,8 +10,8 @@ export const Roles = {
 export const roleDescriptions: Record<string, string> = {
   [Roles.Administrator]: 'Everything, including employees and the catalogue',
   [Roles.SalesStaff]: 'Retailers, ordering links and placing orders',
-  [Roles.DispatchStaff]: 'Packing and delivering orders',
-  [Roles.Approver]: 'Sets retailer credit limits',
+  [Roles.DispatchStaff]: 'Dispatches and delivers orders',
+  [Roles.Approver]: 'Approves and cancels orders, sets retailer credit limits',
   [Roles.AccountsStaff]: 'Invoices and payments',
 }
 

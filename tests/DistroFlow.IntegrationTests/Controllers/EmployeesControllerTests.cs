@@ -124,9 +124,7 @@ public class EmployeesControllerTests : IClassFixture<ApiIntegrationTestFactory>
             [EmployeeRoles.SalesStaff, EmployeeRoles.Approver], employeeCode: "EMP-7"));
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        var data = await response.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.True(data.GetProperty("inviteEmailSent").GetBoolean());
-        var created = data.GetProperty("employee");
+        var created = await response.Content.ReadFromJsonAsync<JsonElement>();
         var employeeId = created.GetProperty("id").GetGuid();
         Assert.Equal("Anita Rao", created.GetProperty("fullName").GetString());
         Assert.Equal(email, created.GetProperty("email").GetString());
@@ -136,7 +134,7 @@ public class EmployeesControllerTests : IClassFixture<ApiIntegrationTestFactory>
         var listed = await AsAdmin(a).GetAsync($"{EmployeesUrl}/{employeeId}");
         Assert.Equal(HttpStatusCode.OK, listed.StatusCode);
 
-        var mail = _factory.Emails.SingleTo(email);
+        var mail = await _factory.Emails.SingleToAsync(email);
         Assert.Contains("Anita Rao", mail.HtmlBody);
         Assert.Contains(a.BusinessName, mail.Subject);
         var (userId, token) = FakeEmailSender.ParseSetPasswordLink(mail.TextBody);
@@ -227,17 +225,19 @@ public class EmployeesControllerTests : IClassFixture<ApiIntegrationTestFactory>
     }
 
     [Fact]
-    public async Task When_email_cannot_be_sent_employee_is_still_created_and_response_says_so()
+    public async Task A_failing_email_does_not_fail_the_invite_or_stop_later_emails()
     {
         var a = await TestAuth.RegisterAndLoginAsync(_anonymous);
-        var email = $"{FakeEmailSender.FailingRecipientMarker}-{Guid.NewGuid():N}@example.com";
+        var failing = $"{FakeEmailSender.FailingRecipientMarker}-{Guid.NewGuid():N}@example.com";
+        var next = UniqueEmail();
 
-        var response = await AsAdmin(a).PostAsJsonAsync(EmployeesUrl, InviteBody(email, "Anita Rao", [EmployeeRoles.SalesStaff]));
+        var response = await AsAdmin(a).PostAsJsonAsync(EmployeesUrl, InviteBody(failing, "Anita Rao", [EmployeeRoles.SalesStaff]));
+        await AsAdmin(a).PostAsJsonAsync(EmployeesUrl, InviteBody(next, "Ravi Kumar", [EmployeeRoles.SalesStaff]));
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        var data = await response.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.False(data.GetProperty("inviteEmailSent").GetBoolean());
-        Assert.Contains(data.GetProperty("employee").GetProperty("id").GetGuid(), await ListIdsAsync(a));
+        Assert.Contains((await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid(), await ListIdsAsync(a));
+        // The worker logged the failure and carried on with the next email.
+        await _factory.Emails.SingleToAsync(next);
     }
 
     [Fact]
@@ -248,10 +248,8 @@ public class EmployeesControllerTests : IClassFixture<ApiIntegrationTestFactory>
 
         var response = await AsAdmin(a).PostAsync($"{EmployeesUrl}/{employeeId}/resend-invite", null);
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var data = await response.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.True(data.GetProperty("inviteEmailSent").GetBoolean());
-        Assert.Equal(2, _factory.Emails.Sent.Count(m => m.To == email)); // original + resent
+        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+        await _factory.Emails.WaitForAsync(email, count: 2); // original + resent
     }
 
     [Fact]
@@ -275,7 +273,7 @@ public class EmployeesControllerTests : IClassFixture<ApiIntegrationTestFactory>
         var response = await AsAdmin(a).PostAsync($"{EmployeesUrl}/{employeeId}/resend-invite", null);
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-        Assert.Equal(1, _factory.Emails.Sent.Count(m => m.To == email)); // only the original invite
+        await _factory.Emails.SingleToAsync(email); // only the original invite
     }
 
     [Fact]
@@ -288,7 +286,7 @@ public class EmployeesControllerTests : IClassFixture<ApiIntegrationTestFactory>
         var response = await AsAdmin(a).PostAsync($"{EmployeesUrl}/{employeeOfB}/resend-invite", null);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-        Assert.Equal(1, _factory.Emails.Sent.Count(m => m.To == email));
+        await _factory.Emails.SingleToAsync(email);
     }
 
     [Fact]
@@ -402,7 +400,7 @@ public class EmployeesControllerTests : IClassFixture<ApiIntegrationTestFactory>
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
 
         var data = await response.Content.ReadFromJsonAsync<JsonElement>();
-        return (data.GetProperty("employee").GetProperty("id").GetGuid(), email);
+        return (data.GetProperty("id").GetGuid(), email);
     }
 
     private async Task DeactivateDirectlyAsync(Guid employeeId)

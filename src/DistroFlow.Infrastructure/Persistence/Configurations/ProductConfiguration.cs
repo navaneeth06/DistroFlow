@@ -34,8 +34,14 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
             .HasOperators("gin_trgm_ops", "gin_trgm_ops")
             .HasDatabaseName("IX_Products_Search");
 
-        builder.ToTable(table => table.HasCheckConstraint(
-            "CK_Products_Unit",
-            "\"Unit\" IN ('PCS', 'BOX', 'KG', 'LTR')"));
+        builder.ToTable(table =>
+        {
+            table.HasCheckConstraint("CK_Products_Unit", "\"Unit\" IN ('PCS', 'BOX', 'KG', 'LTR')");
+
+            // Last line of defence: even a bug can't store an oversold product.
+            table.HasCheckConstraint(
+                "CK_Products_Stock",
+                "\"StockReserved\" >= 0 AND \"StockReserved\" <= \"StockOnHand\"");
+        });
     }
 }

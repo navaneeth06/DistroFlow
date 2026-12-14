@@ -18,6 +18,8 @@ public class TenantResponse
 
     public string TimeZoneId { get; set; } = string.Empty;
 
+    public string? LogoUrl { get; set; }
+
     public bool IsActive { get; set; }
 
     public DateTime CreatedAtUtc { get; set; }

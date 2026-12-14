@@ -124,7 +124,7 @@ public class EmployeeRolesTests : IClassFixture<ApiIntegrationTestFactory>
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
 
         return (await response.Content.ReadFromJsonAsync<JsonElement>())
-            .GetProperty("employee").GetProperty("id").GetGuid();
+            .GetProperty("id").GetGuid();
     }
 
     private async Task<int> CountActiveAdministratorsAsync(Guid tenantId)

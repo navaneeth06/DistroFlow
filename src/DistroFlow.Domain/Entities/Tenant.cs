@@ -18,10 +18,15 @@ public class Tenant
 
     public string TimeZoneId { get; set; } = "Asia/Kolkata";
 
+    public string? LogoKey { get; set; }
+
     public bool IsActive { get; set; } = true;
 
     // Only changed by the database, when an order takes the next number.
     public int LastOrderNumber { get; private set; }
+
+    // Same, for invoices.
+    public int LastInvoiceNumber { get; private set; }
 
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 

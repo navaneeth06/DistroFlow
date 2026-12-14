@@ -51,6 +51,26 @@ public class RetailerService : IRetailerService
         return MapToResponse(retailer);
     }
 
+    public async Task<Result<RetailerBalanceResponse>> GetBalanceAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var retailer = await _retailerRepository.GetByIdReadOnlyAsync(id, cancellationToken);
+        if (retailer is null)
+            return RetailerErrors.NotFound;
+
+        var balance = await _retailerRepository.GetBalanceAsync(id, DateTime.UtcNow, cancellationToken);
+
+        return new RetailerBalanceResponse
+        {
+            UnbilledOrders = balance.UnbilledOrders,
+            Invoiced = balance.Invoiced,
+            Paid = balance.Paid,
+            Outstanding = balance.Outstanding,
+            Overdue = balance.Overdue,
+            CreditLimit = retailer.CreditLimit,
+            AvailableCredit = retailer.CreditLimit - balance.Outstanding
+        };
+    }
+
     public async Task<Result<RetailerResponse>> CreateAsync(
         RetailerRequest request,
         CancellationToken cancellationToken = default)

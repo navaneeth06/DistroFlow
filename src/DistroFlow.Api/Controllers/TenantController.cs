@@ -1,4 +1,5 @@
 using DistroFlow.Api.Extensions;
+using DistroFlow.Application.Common;
 using DistroFlow.Application.DTOs.Tenants;
 using DistroFlow.Application.Interfaces.Services;
 using DistroFlow.Domain.Constants;
@@ -30,4 +31,16 @@ public class TenantController : ControllerBase
         [FromBody] UpdateTenantRequest request,
         CancellationToken cancellationToken) =>
         this.ToActionResult(await _tenantService.UpdateCurrentAsync(request, cancellationToken));
+
+    // Multipart form with a "file" field, same rules as product images.
+    [HttpPut("logo")]
+    [Authorize(Roles = EmployeeRoles.Administrator)]
+    [RequestSizeLimit(2 * ImageFiles.MaxBytes)]
+    public async Task<IActionResult> UploadLogo(IFormFile? file, CancellationToken cancellationToken) =>
+        this.ToActionResult(await _tenantService.SetLogoAsync(await file.ReadBytesAsync(cancellationToken), cancellationToken));
+
+    [HttpDelete("logo")]
+    [Authorize(Roles = EmployeeRoles.Administrator)]
+    public async Task<IActionResult> RemoveLogo(CancellationToken cancellationToken) =>
+        this.ToActionResult(await _tenantService.RemoveLogoAsync(cancellationToken));
 }

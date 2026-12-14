@@ -260,8 +260,14 @@ public class OrdersControllerTests : IClassFixture<ApiIntegrationTestFactory>
         Assert.True(problem.GetProperty("errors").TryGetProperty("Lines[0].ProductId", out _));
     }
 
-    private async Task<Guid> CreateProductAsync(Shop shop, string sku) =>
-        await PostForIdAsync(shop, "/api/v1/products", new { sku, name = $"Product {sku}", unit = ProductUnits.Piece });
+    // Plenty of stock, so these tests are only about what they name.
+    private async Task<Guid> CreateProductAsync(Shop shop, string sku)
+    {
+        var id = await PostForIdAsync(shop, "/api/v1/products", new { sku, name = $"Product {sku}", unit = ProductUnits.Piece });
+        var stock = await AsAdmin(shop).PutAsJsonAsync($"/api/v1/products/{id}/stock", new { stockOnHand = 1000 });
+        Assert.Equal(HttpStatusCode.OK, stock.StatusCode);
+        return id;
+    }
 
     private async Task<Guid> CreatePriceListAsync(Shop shop, string name) =>
         await PostForIdAsync(shop, "/api/v1/price-lists", new { name });

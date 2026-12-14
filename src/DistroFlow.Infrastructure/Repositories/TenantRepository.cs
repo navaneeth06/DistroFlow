@@ -55,22 +55,31 @@ public class TenantRepository : ITenantRepository
             cancellationToken);
     }
 
-    public async Task<int> NextOrderNumberAsync(
-        Guid tenantId,
-        CancellationToken cancellationToken = default)
+    public Task<int> NextOrderNumberAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
+        NextNumberAsync(
+            $"""
+            UPDATE "Tenants" SET "LastOrderNumber" = "LastOrderNumber" + 1
+            WHERE "Id" = {tenantId}
+            RETURNING "LastOrderNumber"
+            """,
+            cancellationToken);
+
+    public Task<int> NextInvoiceNumberAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
+        NextNumberAsync(
+            $"""
+            UPDATE "Tenants" SET "LastInvoiceNumber" = "LastInvoiceNumber" + 1
+            WHERE "Id" = {tenantId}
+            RETURNING "LastInvoiceNumber"
+            """,
+            cancellationToken);
+
+    // Outside a transaction the lock would be released at once and a failed save would leave a gap.
+    private async Task<int> NextNumberAsync(FormattableString sql, CancellationToken cancellationToken)
     {
         if (_dbContext.Database.CurrentTransaction is null)
-            throw new InvalidOperationException("NextOrderNumberAsync must be called inside a transaction.");
+            throw new InvalidOperationException("Document numbers must be taken inside a transaction.");
 
-        var numbers = await _dbContext.Database
-            .SqlQuery<int>(
-                $"""
-                UPDATE "Tenants" SET "LastOrderNumber" = "LastOrderNumber" + 1
-                WHERE "Id" = {tenantId}
-                RETURNING "LastOrderNumber"
-                """)
-            .ToListAsync(cancellationToken);
-
+        var numbers = await _dbContext.Database.SqlQuery<int>(sql).ToListAsync(cancellationToken);
         return numbers.Single();
     }
 }

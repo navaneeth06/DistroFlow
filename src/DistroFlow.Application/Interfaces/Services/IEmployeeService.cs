@@ -10,7 +10,7 @@ public interface IEmployeeService
 
     Task<Result<EmployeeResponse>> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
-    Task<Result<InviteEmployeeResponse>> InviteAsync(
+    Task<Result<EmployeeResponse>> InviteAsync(
         InviteEmployeeRequest request,
         CancellationToken cancellationToken = default);
 
@@ -28,7 +28,7 @@ public interface IEmployeeService
 
     Task<Result<EmployeeResponse>> ReactivateAsync(Guid employeeId, CancellationToken cancellationToken = default);
 
-    Task<Result<ResendInviteResponse>> ResendInviteAsync(
+    Task<Result> ResendInviteAsync(
         Guid employeeId,
         CancellationToken cancellationToken = default);
 }

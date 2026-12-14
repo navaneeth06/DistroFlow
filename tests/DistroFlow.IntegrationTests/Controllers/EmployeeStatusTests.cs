@@ -181,9 +181,9 @@ public class EmployeeStatusTests : IClassFixture<ApiIntegrationTestFactory>
         var invite = await InviteAsync(admin, email, role);
         Assert.Equal(HttpStatusCode.Created, invite.StatusCode);
         var employeeId = (await invite.Content.ReadFromJsonAsync<JsonElement>())
-            .GetProperty("employee").GetProperty("id").GetGuid();
+            .GetProperty("id").GetGuid();
 
-        var (userId, token) = _factory.Emails.SetPasswordLinkTo(email);
+        var (userId, token) = await _factory.Emails.SetPasswordLinkToAsync(email);
         var set = await _anonymous.PostAsJsonAsync("/api/v1/auth/set-password",
             new { userId, token, newPassword = EmployeePassword });
         Assert.Equal(HttpStatusCode.NoContent, set.StatusCode);

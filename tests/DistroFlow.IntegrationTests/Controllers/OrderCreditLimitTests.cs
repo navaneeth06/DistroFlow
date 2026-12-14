@@ -93,6 +93,8 @@ public class OrderCreditLimitTests : IClassFixture<ApiIntegrationTestFactory>
 
         var product = await PostForIdAsync(shop, "/api/v1/products",
             new { sku = "ATTA-5KG", name = "Atta 5kg", unit = ProductUnits.Piece });
+        var stock = await AsAdmin(shop).PutAsJsonAsync($"/api/v1/products/{product}/stock", new { stockOnHand = 1000 });
+        Assert.Equal(HttpStatusCode.OK, stock.StatusCode);
         var priceList = await PostForIdAsync(shop, "/api/v1/price-lists", new { name = "Retail" });
         var price = await AsAdmin(shop).PutAsJsonAsync(
             $"/api/v1/price-lists/{priceList}/items/{product}", new { price = 100m });

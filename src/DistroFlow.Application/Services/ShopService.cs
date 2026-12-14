@@ -62,7 +62,8 @@ public class ShopService : IShopService
             ExpiresAtUtc = token.ExpiresAtUtc,
             RetailerId = retailer.Id,
             RetailerName = retailer.Name,
-            DistributorName = tenant.Name
+            DistributorName = tenant.Name,
+            DistributorLogoUrl = tenant.LogoKey is null ? null : _fileStorage.GetUrl(tenant.LogoKey)
         };
     }
 

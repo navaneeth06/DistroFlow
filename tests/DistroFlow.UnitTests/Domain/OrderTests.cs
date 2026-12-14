@@ -92,4 +92,45 @@ public class OrderTests
 
         Assert.Equal(0m, order.Total);
     }
+
+    [Theory]
+    [InlineData(new OrderStatus[0], OrderStatus.Approved)]
+    [InlineData(new OrderStatus[0], OrderStatus.Cancelled)]
+    [InlineData(new[] { OrderStatus.Approved }, OrderStatus.Dispatched)]
+    [InlineData(new[] { OrderStatus.Approved }, OrderStatus.Cancelled)]
+    [InlineData(new[] { OrderStatus.Approved, OrderStatus.Dispatched }, OrderStatus.Delivered)]
+    public void Allowed_moves_change_the_status(OrderStatus[] path, OrderStatus next)
+    {
+        var order = OrderAfter(path);
+
+        order.MoveTo(next);
+
+        Assert.Equal(next, order.Status);
+    }
+
+    [Theory]
+    [InlineData(new OrderStatus[0], OrderStatus.Dispatched)]
+    [InlineData(new OrderStatus[0], OrderStatus.Delivered)]
+    [InlineData(new OrderStatus[0], OrderStatus.Placed)]
+    [InlineData(new[] { OrderStatus.Approved }, OrderStatus.Delivered)]
+    [InlineData(new[] { OrderStatus.Approved, OrderStatus.Dispatched }, OrderStatus.Cancelled)]
+    [InlineData(new[] { OrderStatus.Approved, OrderStatus.Dispatched, OrderStatus.Delivered }, OrderStatus.Cancelled)]
+    [InlineData(new[] { OrderStatus.Cancelled }, OrderStatus.Approved)]
+    public void Other_moves_are_rejected_and_leave_the_status_alone(OrderStatus[] path, OrderStatus next)
+    {
+        var order = OrderAfter(path);
+        var before = order.Status;
+
+        Assert.False(order.CanMoveTo(next));
+        Assert.Throws<InvalidOperationException>(() => order.MoveTo(next));
+        Assert.Equal(before, order.Status);
+    }
+
+    private static Order OrderAfter(OrderStatus[] path)
+    {
+        var order = new Order();
+        foreach (var status in path)
+            order.MoveTo(status);
+        return order;
+    }
 }

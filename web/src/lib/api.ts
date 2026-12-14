@@ -72,7 +72,8 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     throw new ApiError(response.status, problemMessage(response.status, problem), problem?.errors)
   }
 
-  if (response.status === 204) return undefined as T
+  // No body: 204 No Content, or 202 Accepted for work that finishes in the background.
+  if (response.status === 204 || response.status === 202) return undefined as T
   // In dev a stopped API or proxy answers with index.html instead of JSON.
   if (!response.headers.get('Content-Type')?.includes('json')) {
     throw new ApiError(response.status, 'Unexpected response from the server. Is the API running?')
