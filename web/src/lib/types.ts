@@ -139,6 +139,32 @@ export type OutstandingReportRow = RetailerBalance & {
   name: string
 }
 
+export type WorkSummary = {
+  awaitingApproval: number
+  awaitingDispatch: number
+  lowStock: number
+  lowStockAt: number
+  lowStockProducts: LowStockProduct[]
+}
+
+export type LowStockProduct = {
+  productId: string
+  sku: string
+  name: string
+  available: number
+}
+
+export type DailySales = {
+  day: string
+  amount: number
+}
+
+export type MoneySummary = {
+  outstanding: number
+  overdue: number
+  salesThisMonth: number
+}
+
 export type SalesReportRow = {
   productId: string
   sku: string

@@ -1,18 +1,12 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import Pager from '../components/Pager'
+import { firstOfMonth, toDateInput } from '../lib/dates'
 import { formatMoney } from '../lib/money'
 import type { OutstandingReportRow, Paged, SalesReport } from '../lib/types'
 import { useFetch } from '../lib/useFetch'
 
 const pageSize = 20
-
-// yyyy-mm-dd in the user's own time zone, as a date input expects.
-const toDateInput = (date: Date) => date.toLocaleDateString('en-CA')
-const firstOfMonth = () => {
-  const now = new Date()
-  return toDateInput(new Date(now.getFullYear(), now.getMonth(), 1))
-}
 
 export default function ReportsPage() {
   return (

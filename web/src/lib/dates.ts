@@ -16,3 +16,13 @@ export function formatDate(utc: string): string {
 export function formatDay(isoDate: string): string {
   return day.format(new Date(isoDate))
 }
+
+// yyyy-mm-dd in the user's own time zone, as a date input and the API expect.
+export function toDateInput(date: Date): string {
+  return date.toLocaleDateString('en-CA')
+}
+
+export function firstOfMonth(): string {
+  const now = new Date()
+  return toDateInput(new Date(now.getFullYear(), now.getMonth(), 1))
+}
