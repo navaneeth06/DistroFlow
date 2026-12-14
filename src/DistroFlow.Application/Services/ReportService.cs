@@ -10,6 +10,7 @@ namespace DistroFlow.Application.Services;
 public class ReportService : IReportService
 {
     private const int LowStockAt = 10;
+    private const int TrendDays = 30;
 
     private readonly IReportRepository _reportRepository;
     private readonly ITenantRepository _tenantRepository;
@@ -106,6 +107,30 @@ public class ReportService : IReportService
             Overdue = balances.Sum(b => b.Overdue),
             SalesThisMonth = sales
         };
+    }
+
+    public async Task<IReadOnlyList<DailySalesResponse>> SalesTrendAsync(CancellationToken cancellationToken = default)
+    {
+        var timeZoneId = await TimeZoneIdAsync(cancellationToken);
+        var timeZone = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, timeZone));
+        var firstDay = today.AddDays(1 - TrendDays);
+
+        var invoices = await _reportRepository.ListInvoicedAsync(
+            LocalDays.StartUtc(firstDay, timeZoneId),
+            LocalDays.StartUtc(today.AddDays(1), timeZoneId),
+            cancellationToken);
+
+        // Grouped here rather than in SQL: the day depends on the distributor's time zone.
+        var byDay = invoices
+            .GroupBy(i => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(i.IssuedAtUtc, timeZone)))
+            .ToDictionary(g => g.Key, g => g.Sum(i => i.Amount));
+
+        // Every day in the range, so days without sales show as zero.
+        return Enumerable.Range(0, TrendDays)
+            .Select(offset => firstDay.AddDays(offset))
+            .Select(day => new DailySalesResponse { Day = day, Amount = byDay.GetValueOrDefault(day) })
+            .ToList();
     }
 
     private async Task<string> TimeZoneIdAsync(CancellationToken cancellationToken)

@@ -12,6 +12,13 @@ public class WorkSummaryResponse
     public int LowStockAt { get; set; }
 }
 
+public class DailySalesResponse
+{
+    public DateOnly Day { get; set; }
+
+    public decimal Amount { get; set; }
+}
+
 public class MoneySummaryResponse
 {
     public decimal Outstanding { get; set; }

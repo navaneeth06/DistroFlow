@@ -13,4 +13,6 @@ public interface IReportService
     Task<WorkSummaryResponse> WorkSummaryAsync(CancellationToken cancellationToken = default);
 
     Task<MoneySummaryResponse> MoneySummaryAsync(CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<DailySalesResponse>> SalesTrendAsync(CancellationToken cancellationToken = default);
 }

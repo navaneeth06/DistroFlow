@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace DistroFlow.Api.Controllers;
 
-// Two endpoints so the role check stays on the attribute: money figures are for Administrators
+// Separate endpoints so the role check stays on the attribute: money figures are for Administrators
 // and Accounts Staff, the work counts for any employee (they can all see orders and products).
 [ApiController]
 [Authorize]
@@ -27,4 +27,9 @@ public class DashboardController : ControllerBase
     [Authorize(Roles = EmployeeRoles.Administrator + "," + EmployeeRoles.AccountsStaff)]
     public async Task<IActionResult> Money(CancellationToken cancellationToken) =>
         Ok(await _reportService.MoneySummaryAsync(cancellationToken));
+
+    [HttpGet("sales-trend")]
+    [Authorize(Roles = EmployeeRoles.Administrator + "," + EmployeeRoles.AccountsStaff)]
+    public async Task<IActionResult> SalesTrend(CancellationToken cancellationToken) =>
+        Ok(await _reportService.SalesTrendAsync(cancellationToken));
 }

@@ -41,6 +41,16 @@ public class ReportRepository : IReportRepository
         return rows.Select(x => new RetailerBalance(x.Unbilled, x.Invoiced, x.Paid, x.PastDue)).ToList();
     }
 
+    public async Task<IReadOnlyList<InvoicedAmount>> ListInvoicedAsync(
+        DateTime fromUtc,
+        DateTime toUtc,
+        CancellationToken cancellationToken = default) =>
+        await _dbContext.Invoices
+            .Where(i => i.IssuedAtUtc >= fromUtc && i.IssuedAtUtc < toUtc)
+            .OrderBy(i => i.IssuedAtUtc)
+            .Select(i => new InvoicedAmount(i.IssuedAtUtc, i.Amount))
+            .ToListAsync(cancellationToken);
+
     public Task<decimal> SumInvoicedAsync(DateTime fromUtc, DateTime toUtc, CancellationToken cancellationToken = default) =>
         _dbContext.Invoices
             .Where(i => i.IssuedAtUtc >= fromUtc && i.IssuedAtUtc < toUtc)

@@ -22,12 +22,17 @@ public interface IReportRepository
     // Every retailer's balance, for totals across the distributor.
     Task<IReadOnlyList<RetailerBalance>> ListAllBalancesAsync(DateTime utcNow, CancellationToken cancellationToken = default);
 
+    // Invoices issued in [fromUtc, toUtc), oldest first.
+    Task<IReadOnlyList<InvoicedAmount>> ListInvoicedAsync(DateTime fromUtc, DateTime toUtc, CancellationToken cancellationToken = default);
+
     // Invoices issued in [fromUtc, toUtc).
     Task<decimal> SumInvoicedAsync(DateTime fromUtc, DateTime toUtc, CancellationToken cancellationToken = default);
 
     // Orders waiting on each step, and active products with stockAvailable at or below lowStockAt.
     Task<WorkCounts> GetWorkCountsAsync(int lowStockAt, CancellationToken cancellationToken = default);
 }
+
+public sealed record InvoicedAmount(DateTime IssuedAtUtc, decimal Amount);
 
 public sealed record WorkCounts(int AwaitingApproval, int AwaitingDispatch, int LowStock);
 

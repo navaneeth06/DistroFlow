@@ -2,7 +2,10 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using DistroFlow.Domain.Constants;
+using DistroFlow.Infrastructure.Persistence;
 using DistroFlow.IntegrationTests.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace DistroFlow.IntegrationTests.Controllers;
 
@@ -10,7 +13,11 @@ public class DashboardTests : IClassFixture<ApiIntegrationTestFactory>
 {
     private const string WorkUrl = "/api/v1/dashboard/work";
     private const string MoneyUrl = "/api/v1/dashboard/money";
+    private const string TrendUrl = "/api/v1/dashboard/sales-trend";
     private static readonly string Today = DateTime.UtcNow.ToString("yyyy-MM-dd");
+
+    // New distributors default to India time.
+    private static readonly TimeZoneInfo India = TimeZoneInfo.FindSystemTimeZoneById("Asia/Kolkata");
 
     private readonly ApiIntegrationTestFactory _factory;
     private readonly HttpClient _anonymous;
@@ -65,6 +72,30 @@ public class DashboardTests : IClassFixture<ApiIntegrationTestFactory>
     }
 
     [Fact]
+    public async Task Sales_trend_puts_each_invoice_on_its_local_day()
+    {
+        var setup = await SetUpAsync();
+        var retailer = await CreateRetailerAsync(setup, "RET-1", paymentTermsDays: 30);
+        var justAfterMidnight = await PlaceAsync(setup, retailer, quantity: 10);
+        var justBeforeMidnight = await PlaceAsync(setup, retailer, quantity: 5);
+        await MoveAsync(setup, justAfterMidnight, "approve", "dispatch");
+        await MoveAsync(setup, justBeforeMidnight, "approve", "dispatch");
+
+        // 00:10 today in India is still yesterday in UTC, so grouping by UTC day would get it wrong.
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, India));
+        await SetIssuedAtAsync(justAfterMidnight, today, new TimeOnly(0, 10));
+        await SetIssuedAtAsync(justBeforeMidnight, today.AddDays(-1), new TimeOnly(23, 50));
+
+        var days = (await Admin(setup).GetFromJsonAsync<JsonElement>(TrendUrl)).EnumerateArray().ToList();
+
+        Assert.Equal(30, days.Count);
+        Assert.Equal(today, DateOnly.Parse(days[^1].GetProperty("day").GetString()!));
+        Assert.Equal(100m, days[^1].GetProperty("amount").GetDecimal());
+        Assert.Equal(50m, days[^2].GetProperty("amount").GetDecimal());
+        Assert.All(days[..^2], d => Assert.Equal(0m, d.GetProperty("amount").GetDecimal()));
+    }
+
+    [Fact]
     public async Task Another_distributors_figures_are_not_counted()
     {
         var a = await SetUpAsync();
@@ -76,7 +107,9 @@ public class DashboardTests : IClassFixture<ApiIntegrationTestFactory>
 
         var work = await Admin(a).GetFromJsonAsync<JsonElement>(WorkUrl);
         var money = await Admin(a).GetFromJsonAsync<JsonElement>(MoneyUrl);
+        var trend = await Admin(a).GetFromJsonAsync<JsonElement>(TrendUrl);
 
+        Assert.All(trend.EnumerateArray(), d => Assert.Equal(0m, d.GetProperty("amount").GetDecimal()));
         Assert.Equal(0, work.GetProperty("awaitingApproval").GetInt32());
         Assert.Equal(0, work.GetProperty("lowStock").GetInt32());
         Assert.Equal(0m, money.GetProperty("outstanding").GetDecimal());
@@ -91,6 +124,7 @@ public class DashboardTests : IClassFixture<ApiIntegrationTestFactory>
         Assert.Equal(HttpStatusCode.OK, (await AsRole(setup, EmployeeRoles.SalesStaff).GetAsync(WorkUrl)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await AsRole(setup, EmployeeRoles.AccountsStaff).GetAsync(MoneyUrl)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await AsRole(setup, EmployeeRoles.DispatchStaff).GetAsync(MoneyUrl)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await AsRole(setup, EmployeeRoles.SalesStaff).GetAsync(TrendUrl)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await _anonymous.GetAsync(WorkUrl)).StatusCode);
     }
 
@@ -146,6 +180,15 @@ public class DashboardTests : IClassFixture<ApiIntegrationTestFactory>
     {
         var response = await Admin(setup).PostAsJsonAsync("/api/v1/payments", new { retailerId, amount, receivedOn = Today });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+    }
+
+    private async Task SetIssuedAtAsync(Guid orderId, DateOnly localDay, TimeOnly localTime)
+    {
+        var issuedAtUtc = TimeZoneInfo.ConvertTimeToUtc(localDay.ToDateTime(localTime), India);
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE \"Invoices\" SET \"IssuedAtUtc\" = {issuedAtUtc} WHERE \"OrderId\" = {orderId}");
     }
 
     private static async Task<Guid> PostForIdAsync(HttpClient client, string url, object body)
