@@ -8,6 +8,7 @@ import { errorMessage, request } from '../lib/api'
 import { formatDateTime } from '../lib/dates'
 import { formatMoney } from '../lib/money'
 import type { OrderDetails, OrderStatus, Retailer } from '../lib/types'
+import { useConfirm } from '../lib/useConfirm'
 import { useFetch } from '../lib/useFetch'
 
 // Mirrors the allowed moves and roles on the API, only to decide which buttons to show.
@@ -43,9 +44,10 @@ export default function OrderPage() {
   const { data: retailer } = useFetch<Retailer>(order ? `/retailers/${order.retailerId}` : null)
   const [actionError, setActionError] = useState('')
   const [busy, setBusy] = useState(false)
+  const { confirm, dialog } = useConfirm()
 
   async function run(path: string, confirmText?: string) {
-    if (confirmText && !confirm(confirmText)) return
+    if (confirmText && !(await confirm(confirmText))) return
     setActionError('')
     setBusy(true)
     try {
@@ -63,6 +65,7 @@ export default function OrderPage() {
 
   return (
     <>
+      {dialog}
       <div className="page-header">
         <div>
           <BackLink to="/orders">Back to orders</BackLink>

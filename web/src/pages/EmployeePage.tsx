@@ -4,6 +4,7 @@ import BackLink from '../components/BackLink'
 import RoleCheckboxes from '../components/RoleCheckboxes'
 import { errorMessage, request } from '../lib/api'
 import type { Employee } from '../lib/types'
+import { useConfirm } from '../lib/useConfirm'
 import { useFetch } from '../lib/useFetch'
 
 export default function EmployeePage() {
@@ -127,9 +128,10 @@ function AccessPanel({ employee, onChanged }: { employee: Employee; onChanged: (
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const active = employee.status === 'Active'
+  const { confirm, dialog } = useConfirm()
 
   async function run(action: string, confirmText?: string) {
-    if (confirmText && !confirm(confirmText)) return
+    if (confirmText && !(await confirm(confirmText))) return
     setError('')
     setMessage('')
     try {
@@ -145,6 +147,7 @@ function AccessPanel({ employee, onChanged }: { employee: Employee; onChanged: (
 
   return (
     <section className="panel section">
+      {dialog}
       <div className="section-header">
         <div>
           <h2>Access</h2>

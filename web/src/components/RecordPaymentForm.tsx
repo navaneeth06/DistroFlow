@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { errorMessage, request } from '../lib/api'
 import { formatDay } from '../lib/dates'
 import { formatMoney } from '../lib/money'
+import { useConfirm } from '../lib/useConfirm'
 
 // Today in the user's own time zone, as the yyyy-mm-dd a date input expects.
 const today = () => new Date().toLocaleDateString('en-CA')
@@ -13,12 +14,13 @@ export default function RecordPaymentForm({ retailerId, onSaved }: { retailerId:
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(false)
   const [saving, setSaving] = useState(false)
+  const { confirm, dialog } = useConfirm()
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
     // Payments can't be edited or deleted, so the amount and date are checked once more.
-    if (!confirm(`Record ${formatMoney(Number(amount))} received on ${formatDay(receivedOn)}? A payment can't be edited or deleted afterwards.`))
-      return
+    const message = `Record ${formatMoney(Number(amount))} received on ${formatDay(receivedOn)}? A payment can't be edited or deleted afterwards.`
+    if (!(await confirm(message))) return
     setError('')
     setSaved(false)
     setSaving(true)
@@ -40,6 +42,7 @@ export default function RecordPaymentForm({ retailerId, onSaved }: { retailerId:
 
   return (
     <form className="form" onSubmit={handleSubmit}>
+      {dialog}
       <h3>Record payment</h3>
       <div className="row">
         <label>

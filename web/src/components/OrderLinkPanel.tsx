@@ -3,6 +3,7 @@ import { errorMessage, request } from '../lib/api'
 import { formatDateTime } from '../lib/dates'
 import { whatsAppUrl } from '../lib/share'
 import type { Retailer } from '../lib/types'
+import { useConfirm } from '../lib/useConfirm'
 
 type OrderLink = { url: string; createdAtUtc: string }
 
@@ -11,9 +12,10 @@ export default function OrderLinkPanel({ retailer, onChanged }: { retailer: Reta
   const [newLink, setNewLink] = useState<OrderLink | null>(null)
   const [copied, setCopied] = useState(false)
   const [error, setError] = useState('')
+  const { confirm, dialog } = useConfirm()
 
   async function createLink() {
-    if (retailer.hasOrderLink && !confirm('The current link will stop working. Create a new one?')) return
+    if (retailer.hasOrderLink && !(await confirm('The current link will stop working. Create a new one?'))) return
     setError('')
     try {
       setNewLink(await request<OrderLink>(`/retailers/${retailer.id}/order-link`, { method: 'POST' }))
@@ -25,7 +27,7 @@ export default function OrderLinkPanel({ retailer, onChanged }: { retailer: Reta
   }
 
   async function revokeLink() {
-    if (!confirm('Revoke the ordering link? The shop will no longer be able to order with it.')) return
+    if (!(await confirm('Revoke the ordering link? The shop will no longer be able to order with it.'))) return
     setError('')
     try {
       await request(`/retailers/${retailer.id}/order-link`, { method: 'DELETE' })
@@ -43,6 +45,7 @@ export default function OrderLinkPanel({ retailer, onChanged }: { retailer: Reta
 
   return (
     <section className="panel section">
+      {dialog}
       <div className="section-header">
         <div>
           <h2>Ordering link</h2>

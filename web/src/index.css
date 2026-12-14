@@ -1230,3 +1230,29 @@ label.role-option:has(input:checked) {
 button.danger-text {
   color: var(--danger);
 }
+
+/* Confirm popup */
+
+.confirm-dialog {
+  width: min(420px, calc(100% - 32px));
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  box-shadow: 0 12px 32px rgb(16 24 40 / 0.18);
+}
+
+.confirm-dialog::backdrop {
+  background: rgb(16 24 40 / 0.4);
+}
+
+.confirm-dialog p {
+  margin: 0 0 20px;
+  line-height: 1.5;
+}
+
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
