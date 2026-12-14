@@ -66,6 +66,18 @@ public class ReportRepository : IReportRepository
         return new WorkCounts(awaitingApproval, awaitingDispatch, lowStock);
     }
 
+    public async Task<IReadOnlyList<LowStockProduct>> ListLowStockAsync(
+        int lowStockAt,
+        int take,
+        CancellationToken cancellationToken = default) =>
+        await _dbContext.Products
+            .Where(p => p.IsActive && p.StockOnHand - p.StockReserved <= lowStockAt)
+            .OrderBy(p => p.StockOnHand - p.StockReserved)
+            .ThenBy(p => p.Name)
+            .Take(take)
+            .Select(p => new LowStockProduct(p.Id, p.Sku, p.Name, p.StockOnHand - p.StockReserved))
+            .ToListAsync(cancellationToken);
+
     public async Task<IReadOnlyList<ProductSalesRow>> ListSalesByProductAsync(
         DateTime fromUtc,
         DateTime toUtc,

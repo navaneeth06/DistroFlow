@@ -11,6 +11,7 @@ public class ReportService : IReportService
 {
     private const int LowStockAt = 10;
     private const int TrendDays = 30;
+    private const int LowStockListed = 5;
 
     private readonly IReportRepository _reportRepository;
     private readonly ITenantRepository _tenantRepository;
@@ -78,13 +79,17 @@ public class ReportService : IReportService
     public async Task<WorkSummaryResponse> WorkSummaryAsync(CancellationToken cancellationToken = default)
     {
         var counts = await _reportRepository.GetWorkCountsAsync(LowStockAt, cancellationToken);
+        var lowStock = await _reportRepository.ListLowStockAsync(LowStockAt, LowStockListed, cancellationToken);
 
         return new WorkSummaryResponse
         {
             AwaitingApproval = counts.AwaitingApproval,
             AwaitingDispatch = counts.AwaitingDispatch,
             LowStock = counts.LowStock,
-            LowStockAt = LowStockAt
+            LowStockAt = LowStockAt,
+            LowStockProducts = lowStock
+                .Select(p => new LowStockProductResponse { ProductId = p.ProductId, Sku = p.Sku, Name = p.Name, Available = p.Available })
+                .ToList()
         };
     }
 

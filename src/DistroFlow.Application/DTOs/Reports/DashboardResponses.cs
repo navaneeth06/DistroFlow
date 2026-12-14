@@ -10,6 +10,20 @@ public class WorkSummaryResponse
 
     // Products at or below this many available count as low.
     public int LowStockAt { get; set; }
+
+    // The first few of them, least available first.
+    public IReadOnlyList<LowStockProductResponse> LowStockProducts { get; set; } = [];
+}
+
+public class LowStockProductResponse
+{
+    public Guid ProductId { get; set; }
+
+    public string Sku { get; set; } = string.Empty;
+
+    public string Name { get; set; } = string.Empty;
+
+    public int Available { get; set; }
 }
 
 public class DailySalesResponse

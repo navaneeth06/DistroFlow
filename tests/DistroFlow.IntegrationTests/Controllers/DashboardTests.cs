@@ -38,6 +38,7 @@ public class DashboardTests : IClassFixture<ApiIntegrationTestFactory>
         await MoveAsync(setup, await PlaceAsync(setup, retailer, quantity: 1), "approve", "dispatch");
 
         await CreateProductAsync(setup, "LOW-1", stockOnHand: 10);
+        await CreateProductAsync(setup, "LOW-2", stockOnHand: 3);
         await CreateProductAsync(setup, "OK-1", stockOnHand: 11);
         var inactive = await CreateProductAsync(setup, "OLD-1", stockOnHand: 0);
         Assert.Equal(HttpStatusCode.OK, (await Admin(setup).PostAsync($"/api/v1/products/{inactive}/deactivate", null)).StatusCode);
@@ -46,8 +47,11 @@ public class DashboardTests : IClassFixture<ApiIntegrationTestFactory>
 
         Assert.Equal(1, work.GetProperty("awaitingApproval").GetInt32());
         Assert.Equal(1, work.GetProperty("awaitingDispatch").GetInt32());
-        Assert.Equal(1, work.GetProperty("lowStock").GetInt32());
+        Assert.Equal(2, work.GetProperty("lowStock").GetInt32());
         Assert.Equal(10, work.GetProperty("lowStockAt").GetInt32());
+        var listed = work.GetProperty("lowStockProducts").EnumerateArray().ToList();
+        Assert.Equal(["LOW-2", "LOW-1"], listed.Select(p => p.GetProperty("sku").GetString()));
+        Assert.Equal([3, 10], listed.Select(p => p.GetProperty("available").GetInt32()));
     }
 
     [Fact]
@@ -112,6 +116,7 @@ public class DashboardTests : IClassFixture<ApiIntegrationTestFactory>
         Assert.All(trend.EnumerateArray(), d => Assert.Equal(0m, d.GetProperty("amount").GetDecimal()));
         Assert.Equal(0, work.GetProperty("awaitingApproval").GetInt32());
         Assert.Equal(0, work.GetProperty("lowStock").GetInt32());
+        Assert.Empty(work.GetProperty("lowStockProducts").EnumerateArray());
         Assert.Equal(0m, money.GetProperty("outstanding").GetDecimal());
         Assert.Equal(0m, money.GetProperty("salesThisMonth").GetDecimal());
     }

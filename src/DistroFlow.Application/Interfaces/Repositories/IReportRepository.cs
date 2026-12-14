@@ -30,9 +30,14 @@ public interface IReportRepository
 
     // Orders waiting on each step, and active products with stockAvailable at or below lowStockAt.
     Task<WorkCounts> GetWorkCountsAsync(int lowStockAt, CancellationToken cancellationToken = default);
+
+    // Those same low-stock products, least available first.
+    Task<IReadOnlyList<LowStockProduct>> ListLowStockAsync(int lowStockAt, int take, CancellationToken cancellationToken = default);
 }
 
 public sealed record InvoicedAmount(DateTime IssuedAtUtc, decimal Amount);
+
+public sealed record LowStockProduct(Guid ProductId, string Sku, string Name, int Available);
 
 public sealed record WorkCounts(int AwaitingApproval, int AwaitingDispatch, int LowStock);
 
