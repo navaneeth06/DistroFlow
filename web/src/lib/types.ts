@@ -144,6 +144,19 @@ export type WorkSummary = {
   awaitingDispatch: number
   lowStock: number
   lowStockAt: number
+  lowStockProducts: LowStockProduct[]
+}
+
+export type LowStockProduct = {
+  productId: string
+  sku: string
+  name: string
+  available: number
+}
+
+export type DailySales = {
+  day: string
+  amount: number
 }
 
 export type MoneySummary = {
