@@ -1,4 +1,7 @@
 import { Link } from 'react-router'
+import { useAuth } from '../auth/AuthContext'
+import { hasAnyRole, Roles } from '../auth/roles'
+import RecordPaymentForm from './RecordPaymentForm'
 import { formatDate, formatDay } from '../lib/dates'
 import { formatMoney } from '../lib/money'
 import type { Invoice, Paged, Payment, RetailerBalance } from '../lib/types'
@@ -6,9 +9,16 @@ import { useFetch } from '../lib/useFetch'
 
 // What the retailer owes, with the latest invoices and payments behind the figure.
 export default function AccountPanel({ retailerId }: { retailerId: string }) {
-  const { data: balance } = useFetch<RetailerBalance>(`/retailers/${retailerId}/balance`)
+  const { session } = useAuth()
+  const canRecordPayment = hasAnyRole(session?.roles, Roles.Administrator, Roles.AccountsStaff)
+  const { data: balance, reload: reloadBalance } = useFetch<RetailerBalance>(`/retailers/${retailerId}/balance`)
   const { data: invoices } = useFetch<Paged<Invoice>>(`/invoices?retailerId=${retailerId}&pageSize=10`)
-  const { data: payments } = useFetch<Paged<Payment>>(`/payments?retailerId=${retailerId}&pageSize=10`)
+  const { data: payments, reload: reloadPayments } = useFetch<Paged<Payment>>(`/payments?retailerId=${retailerId}&pageSize=10`)
+
+  function handlePaymentSaved() {
+    reloadBalance()
+    reloadPayments()
+  }
 
   return (
     <section className="panel section">
@@ -35,6 +45,8 @@ export default function AccountPanel({ retailerId }: { retailerId: string }) {
           </div>
         </dl>
       )}
+
+      {canRecordPayment && <RecordPaymentForm retailerId={retailerId} onSaved={handlePaymentSaved} />}
 
       <h3>Latest invoices</h3>
       <table>
