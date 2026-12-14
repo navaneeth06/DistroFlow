@@ -18,7 +18,18 @@ public interface IReportRepository
         DateTime fromUtc,
         DateTime toUtc,
         CancellationToken cancellationToken = default);
+
+    // Every retailer's balance, for totals across the distributor.
+    Task<IReadOnlyList<RetailerBalance>> ListAllBalancesAsync(DateTime utcNow, CancellationToken cancellationToken = default);
+
+    // Invoices issued in [fromUtc, toUtc).
+    Task<decimal> SumInvoicedAsync(DateTime fromUtc, DateTime toUtc, CancellationToken cancellationToken = default);
+
+    // Orders waiting on each step, and active products with stockAvailable at or below lowStockAt.
+    Task<WorkCounts> GetWorkCountsAsync(int lowStockAt, CancellationToken cancellationToken = default);
 }
+
+public sealed record WorkCounts(int AwaitingApproval, int AwaitingDispatch, int LowStock);
 
 public sealed record ProductSalesRow(Guid ProductId, string Sku, string ProductName, int Quantity, int FreeQuantity, decimal Revenue);
 

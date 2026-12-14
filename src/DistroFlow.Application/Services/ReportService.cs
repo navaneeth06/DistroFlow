@@ -9,6 +9,8 @@ namespace DistroFlow.Application.Services;
 
 public class ReportService : IReportService
 {
+    private const int LowStockAt = 10;
+
     private readonly IReportRepository _reportRepository;
     private readonly ITenantRepository _tenantRepository;
     private readonly ICurrentTenant _currentTenant;
@@ -45,17 +47,15 @@ public class ReportService : IReportService
         SalesReportRequest request,
         CancellationToken cancellationToken = default)
     {
-        var tenantId = _currentTenant.RequireTenantId();
-        var tenant = await _tenantRepository.GetByIdReadOnlyAsync(tenantId, cancellationToken)
-            ?? throw new InvalidOperationException($"Tenant {tenantId} not found.");
+        var timeZoneId = await TimeZoneIdAsync(cancellationToken);
 
         var from = request.From!.Value;
         var to = request.To!.Value;
 
         // "To" is included, so the range ends at the start of the next day.
         var rows = await _reportRepository.ListSalesByProductAsync(
-            LocalDays.StartUtc(from, tenant.TimeZoneId),
-            LocalDays.StartUtc(to.AddDays(1), tenant.TimeZoneId),
+            LocalDays.StartUtc(from, timeZoneId),
+            LocalDays.StartUtc(to.AddDays(1), timeZoneId),
             cancellationToken);
 
         return new SalesReportResponse
@@ -73,5 +73,46 @@ public class ReportService : IReportService
             }).ToList()
         };
     }
-}
 
+    public async Task<WorkSummaryResponse> WorkSummaryAsync(CancellationToken cancellationToken = default)
+    {
+        var counts = await _reportRepository.GetWorkCountsAsync(LowStockAt, cancellationToken);
+
+        return new WorkSummaryResponse
+        {
+            AwaitingApproval = counts.AwaitingApproval,
+            AwaitingDispatch = counts.AwaitingDispatch,
+            LowStock = counts.LowStock,
+            LowStockAt = LowStockAt
+        };
+    }
+
+    public async Task<MoneySummaryResponse> MoneySummaryAsync(CancellationToken cancellationToken = default)
+    {
+        var utcNow = DateTime.UtcNow;
+        var timeZoneId = await TimeZoneIdAsync(cancellationToken);
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(utcNow, timeZoneId));
+        var firstOfMonth = new DateOnly(today.Year, today.Month, 1);
+
+        var balances = await _reportRepository.ListAllBalancesAsync(utcNow, cancellationToken);
+        var sales = await _reportRepository.SumInvoicedAsync(
+            LocalDays.StartUtc(firstOfMonth, timeZoneId),
+            LocalDays.StartUtc(firstOfMonth.AddMonths(1), timeZoneId),
+            cancellationToken);
+
+        return new MoneySummaryResponse
+        {
+            Outstanding = balances.Sum(b => b.Outstanding),
+            Overdue = balances.Sum(b => b.Overdue),
+            SalesThisMonth = sales
+        };
+    }
+
+    private async Task<string> TimeZoneIdAsync(CancellationToken cancellationToken)
+    {
+        var tenantId = _currentTenant.RequireTenantId();
+        var tenant = await _tenantRepository.GetByIdReadOnlyAsync(tenantId, cancellationToken)
+            ?? throw new InvalidOperationException($"Tenant {tenantId} not found.");
+        return tenant.TimeZoneId;
+    }
+}

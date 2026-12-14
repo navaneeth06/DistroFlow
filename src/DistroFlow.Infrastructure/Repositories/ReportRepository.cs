@@ -22,22 +22,7 @@ public class ReportRepository : IReportRepository
         int pageSize,
         CancellationToken cancellationToken = default)
     {
-        // One SQL query: a SUM subquery per column for each retailer. The tenant filter applies
-        // to every table in it. Same sums as RetailerRepository.GetBalanceAsync, for many retailers.
-        var rows = await _dbContext.Retailers
-            .Select(r => new
-            {
-                r.Id,
-                r.Code,
-                r.Name,
-                r.CreditLimit,
-                Unbilled = _dbContext.Orders
-                    .Where(o => o.RetailerId == r.Id && (o.Status == OrderStatus.Placed || o.Status == OrderStatus.Approved))
-                    .Sum(o => o.Total),
-                Invoiced = _dbContext.Invoices.Where(i => i.RetailerId == r.Id).Sum(i => i.Amount),
-                PastDue = _dbContext.Invoices.Where(i => i.RetailerId == r.Id && i.DueAtUtc < utcNow).Sum(i => i.Amount),
-                Paid = _dbContext.Payments.Where(p => p.RetailerId == r.Id).Sum(p => p.Amount)
-            })
+        var rows = await BalanceSums(utcNow)
             .OrderByDescending(x => x.Unbilled + x.Invoiced - x.Paid)
             .ThenBy(x => x.Name)
             .ToPagedResultAsync(page, pageSize, cancellationToken);
@@ -45,6 +30,30 @@ public class ReportRepository : IReportRepository
         // Outstanding and overdue come from the domain rules, not from SQL.
         return rows.Map(x => new RetailerBalanceRow(
             x.Id, x.Code, x.Name, x.CreditLimit, new RetailerBalance(x.Unbilled, x.Invoiced, x.Paid, x.PastDue)));
+    }
+
+    public async Task<IReadOnlyList<RetailerBalance>> ListAllBalancesAsync(DateTime utcNow, CancellationToken cancellationToken = default)
+    {
+        // Overdue is worked out per retailer, so the rows are summed here, not in SQL.
+        // Fine for a distributor's few hundred retailers.
+        var rows = await BalanceSums(utcNow).ToListAsync(cancellationToken);
+
+        return rows.Select(x => new RetailerBalance(x.Unbilled, x.Invoiced, x.Paid, x.PastDue)).ToList();
+    }
+
+    public Task<decimal> SumInvoicedAsync(DateTime fromUtc, DateTime toUtc, CancellationToken cancellationToken = default) =>
+        _dbContext.Invoices
+            .Where(i => i.IssuedAtUtc >= fromUtc && i.IssuedAtUtc < toUtc)
+            .SumAsync(i => i.Amount, cancellationToken);
+
+    public async Task<WorkCounts> GetWorkCountsAsync(int lowStockAt, CancellationToken cancellationToken = default)
+    {
+        var awaitingApproval = await _dbContext.Orders.CountAsync(o => o.Status == OrderStatus.Placed, cancellationToken);
+        var awaitingDispatch = await _dbContext.Orders.CountAsync(o => o.Status == OrderStatus.Approved, cancellationToken);
+        var lowStock = await _dbContext.Products
+            .CountAsync(p => p.IsActive && p.StockOnHand - p.StockReserved <= lowStockAt, cancellationToken);
+
+        return new WorkCounts(awaitingApproval, awaitingDispatch, lowStock);
     }
 
     public async Task<IReadOnlyList<ProductSalesRow>> ListSalesByProductAsync(
@@ -73,5 +82,34 @@ public class ReportRepository : IReportRepository
         return rows
             .Select(r => new ProductSalesRow(r.ProductId, r.Sku, r.ProductName, r.Quantity, r.FreeQuantity, r.Revenue))
             .ToList();
+    }
+
+    // One SQL query: a SUM subquery per column for each retailer. The tenant filter applies
+    // to every table in it. Same sums as RetailerRepository.GetBalanceAsync, for many retailers.
+    private IQueryable<RetailerSums> BalanceSums(DateTime utcNow) =>
+        _dbContext.Retailers.Select(r => new RetailerSums
+        {
+            Id = r.Id,
+            Code = r.Code,
+            Name = r.Name,
+            CreditLimit = r.CreditLimit,
+            Unbilled = _dbContext.Orders
+                .Where(o => o.RetailerId == r.Id && (o.Status == OrderStatus.Placed || o.Status == OrderStatus.Approved))
+                .Sum(o => o.Total),
+            Invoiced = _dbContext.Invoices.Where(i => i.RetailerId == r.Id).Sum(i => i.Amount),
+            PastDue = _dbContext.Invoices.Where(i => i.RetailerId == r.Id && i.DueAtUtc < utcNow).Sum(i => i.Amount),
+            Paid = _dbContext.Payments.Where(p => p.RetailerId == r.Id).Sum(p => p.Amount)
+        });
+
+    private sealed class RetailerSums
+    {
+        public Guid Id { get; init; }
+        public string Code { get; init; } = string.Empty;
+        public string Name { get; init; } = string.Empty;
+        public decimal CreditLimit { get; init; }
+        public decimal Unbilled { get; init; }
+        public decimal Invoiced { get; init; }
+        public decimal PastDue { get; init; }
+        public decimal Paid { get; init; }
     }
 }
