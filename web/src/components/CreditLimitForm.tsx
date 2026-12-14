@@ -25,7 +25,7 @@ export default function CreditLimitForm({ retailer, onSaved }: { retailer: Retai
     <section className="panel section">
       <h2>Credit limit</h2>
       <p className="muted">
-        Orders are refused when open orders plus the new order would go over this amount. Currently{' '}
+        Orders are refused when what the retailer owes plus the new order would go over this amount. Currently{' '}
         {formatMoney(retailer.creditLimit)}.
       </p>
       <form className="inline-form" onSubmit={handleSubmit}>

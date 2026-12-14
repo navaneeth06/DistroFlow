@@ -657,6 +657,29 @@ button.secondary:disabled:hover {
   flex: 1;
 }
 
+.account-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin: 0 0 20px;
+}
+
+.account-figures dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.account-figures dd {
+  margin: 2px 0 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.section h3 {
+  margin: 20px 0 8px;
+  font-size: 14px;
+}
+
 .new-link {
   margin-top: 8px;
   padding: 16px;
@@ -1206,4 +1229,42 @@ label.role-option:has(input:checked) {
 
 button.danger-text {
   color: var(--danger);
+}
+
+/* Confirm popup */
+
+.confirm-dialog {
+  width: min(420px, calc(100% - 32px));
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  box-shadow: 0 12px 32px rgb(16 24 40 / 0.18);
+}
+
+.confirm-dialog::backdrop {
+  background: rgb(16 24 40 / 0.4);
+}
+
+.confirm-dialog p {
+  margin: 0 0 20px;
+  line-height: 1.5;
+}
+
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* Reports */
+
+td.overdue {
+  color: var(--danger);
+  font-weight: 500;
+}
+
+tfoot td {
+  font-weight: 600;
+  border-top: 1px solid var(--border);
 }

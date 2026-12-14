@@ -15,6 +15,7 @@ import ProductFormPage from './pages/ProductFormPage'
 import ProductsPage from './pages/ProductsPage'
 import RetailerFormPage from './pages/RetailerFormPage'
 import RetailerPage from './pages/RetailerPage'
+import ReportsPage from './pages/ReportsPage'
 import RetailersPage from './pages/RetailersPage'
 import SettingsPage from './pages/SettingsPage'
 import SetPasswordPage from './pages/SetPasswordPage'
@@ -48,6 +49,7 @@ export default function App() {
             <Route path="/orders" element={<OrdersPage />} />
             <Route path="/orders/new" element={<PlaceOrderPage />} />
             <Route path="/orders/:id" element={<OrderPage />} />
+            <Route path="/reports" element={<ReportsPage />} />
             <Route path="/employees" element={<EmployeesPage />} />
             <Route path="/employees/new" element={<InviteEmployeePage />} />
             <Route path="/employees/:id" element={<EmployeePage />} />

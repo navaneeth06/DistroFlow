@@ -122,3 +122,53 @@ export type Tenant = {
   timeZoneId: string
   logoUrl: string | null
 }
+
+export type RetailerBalance = {
+  unbilledOrders: number
+  invoiced: number
+  paid: number
+  outstanding: number
+  overdue: number
+  creditLimit: number
+  availableCredit: number
+}
+
+export type OutstandingReportRow = RetailerBalance & {
+  retailerId: string
+  code: string
+  name: string
+}
+
+export type SalesReportRow = {
+  productId: string
+  sku: string
+  productName: string
+  quantity: number
+  freeQuantity: number
+  revenue: number
+}
+
+export type SalesReport = {
+  from: string
+  to: string
+  rows: SalesReportRow[]
+}
+
+export type Invoice = {
+  id: string
+  invoiceNumber: string
+  orderId: string
+  retailerId: string
+  amount: number
+  issuedAtUtc: string
+  dueAtUtc: string
+}
+
+export type Payment = {
+  id: string
+  retailerId: string
+  amount: number
+  receivedOn: string
+  reference: string | null
+  recordedAtUtc: string
+}
