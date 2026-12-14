@@ -13,8 +13,20 @@ import { useFetch } from '../lib/useFetch'
 // Mirrors the allowed moves and roles on the API, only to decide which buttons to show.
 const actions: { path: string; label: string; from: OrderStatus[]; roles: string[]; confirm?: string }[] = [
   { path: 'approve', label: 'Approve', from: ['Placed'], roles: [Roles.Administrator, Roles.Approver] },
-  { path: 'dispatch', label: 'Mark dispatched', from: ['Approved'], roles: [Roles.Administrator, Roles.DispatchStaff] },
-  { path: 'deliver', label: 'Mark delivered', from: ['Dispatched'], roles: [Roles.Administrator, Roles.DispatchStaff] },
+  {
+    path: 'dispatch',
+    label: 'Mark dispatched',
+    from: ['Approved'],
+    roles: [Roles.Administrator, Roles.DispatchStaff],
+    confirm: "Mark this order as dispatched? Stock is taken out and the invoice is issued. This can't be undone.",
+  },
+  {
+    path: 'deliver',
+    label: 'Mark delivered',
+    from: ['Dispatched'],
+    roles: [Roles.Administrator, Roles.DispatchStaff],
+    confirm: "Mark this order as delivered? This can't be undone.",
+  },
   {
     path: 'cancel',
     label: 'Cancel order',
