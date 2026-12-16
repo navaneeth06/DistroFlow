@@ -92,6 +92,10 @@ public class TenantIsolationTests : IClassFixture<ApiIntegrationTestFactory>
         {
             businessName = $"Distributor {Guid.NewGuid():N}",
             timeZoneId = "Asia/Kolkata",
+            addressLine = "12 MG Road",
+            city = "Bengaluru",
+            state = "Karnataka",
+            pinCode = "560001",
             ownerFullName = "Ravi Sharma",
             email = $"iso-{Guid.NewGuid():N}@example.com",
             password = "Str0ng!Passw0rd"

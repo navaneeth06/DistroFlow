@@ -47,6 +47,11 @@ public class AuthControllerTests : IClassFixture<ApiIntegrationTestFactory>
         var tenant = await db.Tenants.AsNoTracking().SingleAsync(t => t.Id == tenantId);
         Assert.Equal("Sharma Traders", tenant.Name);
         Assert.Equal("Asia/Kolkata", tenant.TimeZoneId);
+        Assert.Equal(email, tenant.Email);
+        Assert.Equal("12 MG Road", tenant.AddressLine);
+        Assert.Equal("Bengaluru", tenant.City);
+        Assert.Equal("Karnataka", tenant.State);
+        Assert.Equal("560001", tenant.PinCode);
 
         var user = await userManager.FindByIdAsync(userId.ToString());
         Assert.NotNull(user);
@@ -112,11 +117,38 @@ public class AuthControllerTests : IClassFixture<ApiIntegrationTestFactory>
         Assert.False(await TenantExistsAsync(businessName));
     }
 
+    [Fact]
+    public async Task Register_with_bad_address_returns_400_and_saves_nothing()
+    {
+        var businessName = $"No Address {Guid.NewGuid():N}";
+        var request = ValidRequest(UniqueEmail(), businessName) with
+        {
+            addressLine = "",
+            city = "",
+            state = "Atlantis",
+            pinCode = "012345"
+        };
+
+        var response = await _client.PostAsJsonAsync(RegisterUrl, request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var errors = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("errors");
+        Assert.True(errors.TryGetProperty("AddressLine", out _));
+        Assert.True(errors.TryGetProperty("City", out _));
+        Assert.True(errors.TryGetProperty("State", out _));
+        Assert.True(errors.TryGetProperty("PinCode", out _));
+        Assert.False(await TenantExistsAsync(businessName));
+    }
+
     private static string UniqueEmail() => $"owner-{Guid.NewGuid():N}@example.com";
 
     private static RegisterBody ValidRequest(string email, string? businessName = null) => new(
         businessName: businessName ?? $"Distributor {Guid.NewGuid():N}",
         timeZoneId: "Asia/Kolkata",
+        addressLine: "12 MG Road",
+        city: "Bengaluru",
+        state: "Karnataka",
+        pinCode: "560001",
         ownerFullName: "Ravi Sharma",
         ownerPhone: "+919876543210",
         email: email,
@@ -133,6 +165,10 @@ public class AuthControllerTests : IClassFixture<ApiIntegrationTestFactory>
     private sealed record RegisterBody(
         string businessName,
         string timeZoneId,
+        string addressLine,
+        string city,
+        string state,
+        string pinCode,
         string ownerFullName,
         string? ownerPhone,
         string email,
