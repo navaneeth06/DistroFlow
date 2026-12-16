@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Navigate, useLocation, useNavigate } from 'react-router'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
 import AuthLayout from '../components/AuthLayout'
 import { errorMessage } from '../lib/api'
@@ -48,6 +48,9 @@ export default function LoginPage() {
           {submitting ? 'Signing in…' : 'Sign in'}
         </button>
       </form>
+      <p className="auth-switch muted">
+        New distributor? <Link to="/register">Create an account</Link>
+      </p>
       <p className="muted small">Ordering as a shop? Open the link your distributor sent you.</p>
     </AuthLayout>
   )

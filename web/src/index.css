@@ -726,6 +726,16 @@ button.secondary:disabled:hover {
   padding: 8px 14px;
 }
 
+.login-form .auth-switch {
+  margin: 16px 0 0;
+}
+
+.login-form label small {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+}
+
 .login-form .small {
   margin: 48px 0 0;
   font-size: 13px;
