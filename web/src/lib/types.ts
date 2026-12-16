@@ -116,9 +116,7 @@ export type Tenant = {
   name: string
   email: string | null
   phone: string | null
-  currencyCode: string
   invoicePrefix: string
-  fiscalYearStartMonth: number
   timeZoneId: string
   logoUrl: string | null
 }

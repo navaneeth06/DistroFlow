@@ -52,16 +52,14 @@ function BusinessForm({ tenant, onSaved }: { tenant: Tenant; onSaved: () => void
     setSaving(true)
     try {
       // The API replaces every setting, so the ones not on this form are sent back unchanged.
-      const { currencyCode, invoicePrefix, fiscalYearStartMonth, timeZoneId } = tenant
+      const { invoicePrefix, timeZoneId } = tenant
       await request('/tenant', {
         method: 'PUT',
         body: {
           name,
           email: email.trim() || null,
           phone: phone.trim() || null,
-          currencyCode,
           invoicePrefix,
-          fiscalYearStartMonth,
           timeZoneId,
         },
       })
