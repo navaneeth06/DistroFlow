@@ -5,7 +5,7 @@ Ordering, stock, credit and payments for small FMCG distributors. A multi-tenant
 ![API CI](https://github.com/navaneeth06/DistroFlow/actions/workflows/dotnet.yml/badge.svg)
 ![Web CI](https://github.com/navaneeth06/DistroFlow/actions/workflows/web.yml/badge.svg)
 
-> **Status:** portfolio project, in active development. The backend for ordering, stock, order lifecycle, invoices, payments and reports is done and tested. Screens for payments and reports are next; see [Roadmap](#roadmap).
+> **Status:** portfolio project. All planned steps are done: ordering, stock, order lifecycle, invoices, payments, reports, notifications, and a single Docker image for deployment. See [Roadmap](#roadmap).
 
 ## Contents
 
@@ -38,7 +38,7 @@ DistroFlow gives the distributor one system for all of this:
 
 | Area | What works today |
 |---|---|
-| **Accounts and roles** | Distributor sign-up, employee invites by email, five roles, deactivate and reactivate employees |
+| **Accounts and roles** | Distributor sign-up (business email and address required), employee invites by email, five roles, deactivate, reactivate and anonymise employees |
 | **Catalogue** | Products with brand, category and photo; trigram search; filters with counts (like an online store) |
 | **Pricing** | Price lists per retailer; offers: *Buy X get Y free* and *volume discount* (the best single offer wins) |
 | **Retailers** | Credit limit (set by an Approver only), payment terms, revocable ordering link |
@@ -46,8 +46,10 @@ DistroFlow gives the distributor one system for all of this:
 | **Stock** | On hand, reserved and available per product, reserved atomically when an order is placed |
 | **Order lifecycle** | Placed → Approved → Dispatched → Delivered, or Cancelled before dispatch. Each step is limited to the role that does it |
 | **Invoices** | Created automatically on dispatch, with gapless numbers per distributor and a due date from the retailer's payment terms |
-| **Payments** | Recorded on account per retailer; outstanding, overdue and available credit are computed |
+| **Payments** | Recorded on account per retailer, never more than the outstanding balance; outstanding, overdue and available credit are computed |
 | **Reports** | Outstanding by retailer, and sales by product for a date range in the distributor's time zone |
+| **Dashboard** | Today's work for each role; money owed and a sales trend for Administrators and Accounts Staff |
+| **Notifications** | In-app bell and email for new, approved and cancelled orders, low stock, and employees joining or being deactivated, sent to the roles that need them |
 | **Branding** | The distributor's logo appears in the staff app and the retailer's shop |
 
 ### Roles
@@ -97,6 +99,7 @@ These are the parts the project is built to get right. Each one has an integrati
 ### Credit limit with no race
 - Orders for the same retailer **lock the retailer row** (`SELECT … FOR UPDATE`) during the credit check. Two simultaneous orders can't both fit into the same remaining credit.
 - Outstanding is **computed, never stored**: open orders not yet invoiced + invoices − payments. There's no running balance to drift or race on. ([RetailerBalance.cs](src/DistroFlow.Domain/Billing/RetailerBalance.cs))
+- Payments take the same row lock, so two payments recorded at once can't together pay more than is owed.
 
 ### Order state machine with optimistic concurrency
 - Allowed moves live in one table inside the `Order` entity. Status has a private setter, so no controller can set it freely. ([Order.cs](src/DistroFlow.Domain/Entities/Order.cs))
@@ -113,7 +116,8 @@ These are the parts the project is built to get right. Each one has an integrati
 - Opening a link exchanges it for a short-lived, retailer-scoped JWT. It can only use `/shop` endpoints and only sees that retailer's prices.
 
 ### Background work where it belongs
-- Invitation emails go through a bounded `Channel<T>` read by a `BackgroundService`. The request returns immediately, and a failing mail server can't slow the API.
+- Emails (invitations and notifications) are queued as **Hangfire** jobs stored in PostgreSQL. The request returns immediately, failed sends are retried, and queued emails survive a restart. ([HangfireEmailQueue.cs](src/DistroFlow.Infrastructure/Email/HangfireEmailQueue.cs))
+- In-app notifications are saved in the same transaction as the event, so an order that rolls back never leaves a notification behind. Emails are queued only after the commit.
 - Orders, stock and payments stay synchronous on purpose, so the caller gets a real 201 or 409.
 
 ### Correct money, time and input
@@ -129,6 +133,11 @@ These are the parts the project is built to get right. Each one has an integrati
   - Errors come back as RFC 7807 ProblemDetails.
   - Image uploads are checked by magic bytes, with a size limit and random file names.
 
+### Ready to deploy
+- One Docker image: a multi-stage build compiles the React app and serves it from the API's `wwwroot`, so there's one container and no CORS.
+- Data Protection keys (used for invite and password tokens) are stored in PostgreSQL, so tokens keep working across restarts and multiple instances.
+- Runs as a non-root user, honours forwarded headers behind a proxy, and can apply migrations on startup when `Database:MigrateOnStartup` is set.
+
 ## Architecture
 
 A layered ("clean") modular monolith. Dependencies point inwards only:
@@ -142,7 +151,7 @@ Infrastructure  →  Application, Domain
 |---|---|
 | `DistroFlow.Domain` | Entities and business rules (pricing, offers, order state machine, balance). No EF Core, no ASP.NET |
 | `DistroFlow.Application` | Use-case services, DTOs and validation, repository and service interfaces, `Result<T>` errors |
-| `DistroFlow.Infrastructure` | EF Core `DbContext`, configurations, migrations, repositories, Identity, JWT, SMTP, file storage, email queue |
+| `DistroFlow.Infrastructure` | EF Core `DbContext`, configurations, migrations, repositories, Identity, JWT, SMTP, file storage, Hangfire email queue |
 | `DistroFlow.Api` | Controllers, auth policies, rate limiting, ProblemDetails, Serilog, health checks |
 | `web/` | React + TypeScript staff app and mobile-first retailer shop |
 
@@ -156,7 +165,6 @@ tests/
   DistroFlow.UnitTests/         domain rules and helpers
   DistroFlow.IntegrationTests/  API + real PostgreSQL via Testcontainers
 web/                            React + TypeScript (Vite)
-docs/interview-notes.md         design decisions as Q&A
 ```
 
 ## Tech stack
@@ -168,7 +176,8 @@ docs/interview-notes.md         design decisions as Q&A
 | Auth | ASP.NET Core Identity, JWT bearer, role-based authorization, rate-limited login |
 | Frontend | React 19, TypeScript, React Router, Vite, handwritten CSS |
 | Testing | xUnit, Testcontainers (real PostgreSQL), Vitest |
-| Ops | Docker Compose (PostgreSQL + Mailpit), GitHub Actions, Serilog, health checks, OpenAPI |
+| Background jobs | Hangfire (PostgreSQL storage) |
+| Ops | Docker (single image), Docker Compose (PostgreSQL + Mailpit), GitHub Actions, Serilog, health checks, OpenAPI |
 
 ## Getting started
 
@@ -203,13 +212,14 @@ npm run dev                                  # http://localhost:5173 (proxies /a
 ```
 
 ### 5. Create your first distributor
-There's no sign-up screen yet, so register through the API, then log in at http://localhost:5173:
+Open http://localhost:5173/register and sign up. The person who registers becomes the Administrator. Invite other employees from the Employees screen; their emails show up in Mailpit.
+
+### Or run everything in one container
 ```bash
-curl -X POST http://localhost:5035/api/v1/auth/register \
-  -H "Content-Type: application/json" \
-  -d '{"businessName":"Demo Traders","ownerFullName":"Owner","email":"owner@demo.test","password":"Demo@12345"}'
+# in .env: set POSTGRES_PASSWORD and JWT_SIGNING_KEY (at least 32 characters)
+docker compose --profile app up --build       # http://localhost:8080
 ```
-The person who registers becomes the Administrator. Invite other employees from the Employees screen; their emails show up in Mailpit.
+This builds the production image, applies migrations on startup and uses its own `distroflow` database.
 
 ## Testing
 
@@ -218,8 +228,8 @@ dotnet test                 # unit + integration (Docker must be running)
 cd web && npm test          # frontend unit tests
 ```
 
-- **133 unit tests:** pricing and offers, order totals, the state machine, invoices, balance and overdue rules, tokens, time zones.
-- **313 integration tests:** HTTP requests against the real API and a throwaway PostgreSQL container. They cover:
+- **147 unit tests:** pricing and offers, order totals, the state machine, invoices, balance and overdue rules, notifications, tokens, time zones.
+- **340 integration tests:** HTTP requests against the real API and a throwaway PostgreSQL container. They cover:
   - every role allowed and forbidden on each endpoint
   - tenant isolation for every feature
   - validation errors
@@ -232,6 +242,7 @@ cd web && npm test          # frontend unit tests
 | `Concurrent_cancels_give_stock_back_only_once` | 5 parallel cancels: 1 succeeds, stock released once |
 | `Concurrent_dispatches_get_unique_consecutive_invoice_numbers` | 10 parallel dispatches: INV-000001 to 000010, no gaps |
 | `Concurrent_orders_get_unique_consecutive_numbers` | Gapless order numbers under load |
+| `Concurrent_payments_cannot_overpay` | 5 parallel ₹300 payments against ₹1,000 owed: exactly 3 succeed |
 
 CI runs the .NET build and tests, and the web lint, tests and build, on every push.
 
@@ -241,8 +252,8 @@ All endpoints are under `/api/v1`. Records are deactivated, never deleted. The O
 
 | Resource | Endpoints |
 |---|---|
-| Auth | `POST auth/register`, `auth/login`, `auth/set-password` |
-| Employees | list, invite, update, `PUT {id}/roles`, `POST {id}/deactivate \| reactivate \| resend-invite` |
+| Auth | `POST auth/register`, `auth/login`, `auth/set-password`; `GET me` |
+| Employees | list, invite, update, `PUT {id}/roles`, `POST {id}/deactivate \| reactivate \| anonymise \| resend-invite` |
 | Products | list with search and filters, create, update, `GET facets`, `POST {id}/activate \| deactivate`, `PUT {id}/stock`, `PUT/DELETE {id}/image` |
 | Price lists, offers | list, create, update, `PUT/DELETE price-lists/{id}/items/{productId}` |
 | Retailers | list, create, update, `PUT {id}/credit-limit`, `POST/DELETE {id}/order-link`, `GET {id}/balance`, `GET {id}/catalogue` |
@@ -250,6 +261,8 @@ All endpoints are under `/api/v1`. Records are deactivated, never deleted. The O
 | Invoices | `GET`, `GET {id}` (read-only: dispatch creates them) |
 | Payments | `GET`, `POST` |
 | Reports | `GET reports/outstanding`, `GET reports/sales?from=&to=` |
+| Dashboard | `GET dashboard/work`, `GET dashboard/money`, `GET dashboard/sales-trend` |
+| Notifications | `GET notifications`, `GET notifications/unread-count`, `POST notifications/{id}/read`, `POST notifications/read-all` |
 | Retailer shop | `POST shop/session` (link → retailer token), `GET shop/products`, `POST shop/orders` |
 | Tenant | `GET/PUT tenant`, `PUT/DELETE tenant/logo` |
 
@@ -264,8 +277,8 @@ All endpoints are under `/api/v1`. Records are deactivated, never deleted. The O
 | 5 | Frontend: staff app and retailer shop, search, cart, images, logo | ✅ |
 | 6 | Stock reservation (concurrency-safe) | ✅ |
 | 7 | Order lifecycle (state machine, `xmin` concurrency) | ✅ |
-| 8 | Invoices, payments, reports | ✅ API · ⏳ screens |
-| 9 | Polish: deploy (Dockerfile, persisted Data Protection keys, forwarded headers), sign-up screen | ⏳ |
+| 8 | Invoices, payments, reports, dashboard | ✅ |
+| 9 | Finish: notifications, sign-up screen, single Docker image, persisted Data Protection keys | ✅ |
 
 ## Out of scope
 
