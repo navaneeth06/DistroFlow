@@ -15,6 +15,9 @@ public interface INotificationService
 
     Task MarkAllReadAsync(Guid employeeId, CancellationToken cancellationToken = default);
 
+    // Null when no employee is signed in, e.g. a retailer ordering through their link.
+    Task<string?> CurrentEmployeeNameAsync(CancellationToken cancellationToken = default);
+
     // Saved by the caller's SaveChanges, so the notifications commit or roll back with the event.
     Task<IReadOnlyList<StaffContact>> AddForRolesAsync(
         Guid tenantId,

@@ -11,7 +11,7 @@ namespace DistroFlow.IntegrationTests.Controllers;
 
 public class OrderNotificationTests : IClassFixture<ApiIntegrationTestFactory>
 {
-    private const string NewOrderMessage = "New order ORD-000001 from Store RET-001: ₹300.00";
+    private const string NewOrderMessage = "New order ORD-000001 from Store RET-001: ₹300.00, 1 product, placed by Ravi Sharma";
 
     private readonly ApiIntegrationTestFactory _factory;
     private readonly HttpClient _anonymous;
@@ -51,6 +51,23 @@ public class OrderNotificationTests : IClassFixture<ApiIntegrationTestFactory>
     }
 
     [Fact]
+    public async Task Order_from_the_retailer_link_says_so()
+    {
+        var shop = await SetUpAsync(creditLimit: 10_000m);
+        var link = await AsAdmin(shop).PostAsync($"/api/v1/retailers/{shop.Retailer}/order-link", null);
+        var linkToken = (await link.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("url").GetString()!.Split('/').Last();
+        var session = await _anonymous.PostAsJsonAsync("/api/v1/shop/session", new { token = linkToken });
+        var retailerToken = (await session.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("accessToken").GetString()!;
+
+        var response = await TestAuth.CreateClientWithToken(_factory, retailerToken).PostAsJsonAsync("/api/v1/shop/orders",
+            new { lines = new[] { new { productId = shop.Product, quantity = 3 } } });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal(1, await CountNotificationsAsync(shop.Admin.EmployeeId,
+            "New order ORD-000001 from Store RET-001: ₹300.00, 1 product, placed through the order link"));
+    }
+
+    [Fact]
     public async Task Another_distributor_is_not_notified()
     {
         var shop = await SetUpAsync(creditLimit: 10_000m);
@@ -85,7 +102,7 @@ public class OrderNotificationTests : IClassFixture<ApiIntegrationTestFactory>
         var response = await AsAdmin(shop).PostAsync($"/api/v1/orders/{orderId}/approve", null);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        const string approved = "Order ORD-000001 was approved";
+        const string approved = "Order ORD-000001 for Store RET-001 (₹300.00) was approved by Ravi Sharma";
         Assert.Equal(1, await CountNotificationsAsync(dispatch.EmployeeId, approved));
         Assert.Equal(1, await CountNotificationsAsync(shop.Admin.EmployeeId, approved));
         Assert.Equal(0, await CountNotificationsAsync(sales.EmployeeId, approved));
@@ -104,7 +121,7 @@ public class OrderNotificationTests : IClassFixture<ApiIntegrationTestFactory>
         var response = await AsAdmin(shop).PostAsync($"/api/v1/orders/{orderId}/cancel", null);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        const string cancelled = "Order ORD-000001 was cancelled";
+        const string cancelled = "Order ORD-000001 for Store RET-001 (₹300.00) was cancelled by Ravi Sharma";
         Assert.Equal(1, await CountNotificationsAsync(sales.EmployeeId, cancelled));
         Assert.Equal(1, await CountNotificationsAsync(dispatch.EmployeeId, cancelled));
         Assert.Equal(1, await CountNotificationsAsync(shop.Admin.EmployeeId, cancelled));
@@ -121,7 +138,7 @@ public class OrderNotificationTests : IClassFixture<ApiIntegrationTestFactory>
         var response = await AsAdmin(shop).PostAsync($"/api/v1/orders/{orderId}/approve", null);
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-        Assert.Equal(0, await CountNotificationsAsync(shop.Admin.EmployeeId, "Order ORD-000001 was approved"));
+        Assert.Equal(0, await CountNotificationsAsync(shop.Admin.EmployeeId, "Order ORD-000001 for Store RET-001 (₹300.00) was approved by Ravi Sharma"));
     }
 
     [Fact]
@@ -192,9 +209,9 @@ public class OrderNotificationTests : IClassFixture<ApiIntegrationTestFactory>
         return new Invitee((await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid(), email);
     }
 
+    // As the owner, a real employee, so the message can name who placed it.
     private Task<HttpResponseMessage> PlaceAsync(Shop shop, int quantity) =>
-        TestAuth.CreateClientWithToken(_factory, TestAuth.IssueToken(_factory, shop.Admin.TenantId, EmployeeRoles.SalesStaff))
-            .PostAsJsonAsync("/api/v1/orders", new
+        AsAdmin(shop).PostAsJsonAsync("/api/v1/orders", new
             {
                 retailerId = shop.Retailer,
                 lines = new[] { new { productId = shop.Product, quantity } }

@@ -217,8 +217,14 @@ public class EmployeeService : IEmployeeService
 
         employee.Deactivate(DateTime.UtcNow);
         await _identityService.SetLoginActiveAsync(userId, isActive: false, cancellationToken);
+        var roles = string.Join(", ", login?.Roles ?? []);
+        var by = await _notificationService.CurrentEmployeeNameAsync(cancellationToken) is { } name ? $" by {name}" : "";
         await _notificationService.AddForRolesAsync(
-            tenantId, [EmployeeRoles.Administrator], $"{employee.FullName} was deactivated", $"/employees/{employee.Id}", cancellationToken);
+            tenantId,
+            [EmployeeRoles.Administrator],
+            $"{employee.FullName} ({roles}) was deactivated{by}",
+            $"/employees/{employee.Id}",
+            cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 

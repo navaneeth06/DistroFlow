@@ -70,6 +70,7 @@ public static class ServiceCollectionExtensions
         services.AddHttpContextAccessor();
 
         services.AddScoped<ICurrentTenant, HttpCurrentTenant>();
+        services.AddScoped<ICurrentEmployee, HttpCurrentEmployee>();
 
         return services;
     }

@@ -50,8 +50,14 @@ public class AuthService : IAuthService
         var employee = await _employeeRepository.GetForLoginByUserIdAsync(userId, cancellationToken)
             ?? throw new InvalidOperationException($"Login {userId} has no employee.");
 
+        var roles = (await _identityService.GetLoginInfoAsync([userId], cancellationToken))[userId].Roles;
+
         await _notificationService.AddForRolesAsync(
-            employee.TenantId, [EmployeeRoles.Administrator], $"{employee.FullName} joined the team", $"/employees/{employee.Id}", cancellationToken);
+            employee.TenantId,
+            [EmployeeRoles.Administrator],
+            $"{employee.FullName} ({string.Join(", ", roles)}) joined the team",
+            $"/employees/{employee.Id}",
+            cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 

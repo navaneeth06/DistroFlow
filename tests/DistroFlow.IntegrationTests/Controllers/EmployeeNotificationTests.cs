@@ -12,8 +12,8 @@ namespace DistroFlow.IntegrationTests.Controllers;
 public class EmployeeNotificationTests : IClassFixture<ApiIntegrationTestFactory>
 {
     private const string EmployeesUrl = "/api/v1/employees";
-    private const string Joined = "Anita Rao joined the team";
-    private const string Deactivated = "Anita Rao was deactivated";
+    private const string Joined = "Anita Rao (Sales Staff) joined the team";
+    private const string Deactivated = "Anita Rao (Sales Staff) was deactivated by Ravi Sharma";
 
     private readonly ApiIntegrationTestFactory _factory;
     private readonly HttpClient _anonymous;

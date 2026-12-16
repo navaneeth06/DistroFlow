@@ -20,19 +20,25 @@ public class NotificationService : INotificationService
     private readonly IIdentityService _identityService;
     private readonly IEmailQueue _emailQueue;
     private readonly FrontendOptions _frontend;
+    private readonly ICurrentEmployee _currentEmployee;
+    private readonly IEmployeeRepository _employeeRepository;
 
     public NotificationService(
         INotificationRepository notificationRepository,
         IUnitOfWork unitOfWork,
         IIdentityService identityService,
         IEmailQueue emailQueue,
-        IOptions<FrontendOptions> frontendOptions)
+        IOptions<FrontendOptions> frontendOptions,
+        ICurrentEmployee currentEmployee,
+        IEmployeeRepository employeeRepository)
     {
         _notificationRepository = notificationRepository;
         _unitOfWork = unitOfWork;
         _identityService = identityService;
         _emailQueue = emailQueue;
         _frontend = frontendOptions.Value;
+        _currentEmployee = currentEmployee;
+        _employeeRepository = employeeRepository;
     }
 
     public async Task<PagedResult<NotificationResponse>> ListAsync(
@@ -61,6 +67,15 @@ public class NotificationService : INotificationService
 
     public Task MarkAllReadAsync(Guid employeeId, CancellationToken cancellationToken = default) =>
         _notificationRepository.MarkAllReadAsync(employeeId, DateTime.UtcNow, cancellationToken);
+
+    public async Task<string?> CurrentEmployeeNameAsync(CancellationToken cancellationToken = default)
+    {
+        if (_currentEmployee.EmployeeId is not { } employeeId)
+            return null;
+
+        var employee = await _employeeRepository.GetByIdReadOnlyAsync(employeeId, cancellationToken);
+        return employee?.FullName;
+    }
 
     public async Task<IReadOnlyList<StaffContact>> AddForRolesAsync(
         Guid tenantId,

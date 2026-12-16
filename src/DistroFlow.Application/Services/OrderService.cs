@@ -186,12 +186,17 @@ public class OrderService : IOrderService
 
         _orderRepository.Add(order);
 
+        var placedBy = await _notificationService.CurrentEmployeeNameAsync(cancellationToken) is { } name
+            ? $"placed by {name}"
+            : "placed through the order link";
+        var productCount = order.Lines.Count == 1 ? "1 product" : $"{order.Lines.Count} products";
+
         var notices = new List<Notice>
         {
             await NotifyAsync(
                 tenantId,
                 [EmployeeRoles.Approver, EmployeeRoles.Administrator],
-                $"New order {order.OrderNumber} from {retailer.Name}: {order.Total.ToString("C", IndianFormat)}",
+                $"New order {order.OrderNumber} from {retailer.Name}: {Money(order.Total)}, {productCount}, {placedBy}",
                 $"/orders/{order.Id}",
                 cancellationToken)
         };
@@ -215,6 +220,8 @@ public class OrderService : IOrderService
 
         return MapToDetails(order);
     }
+
+    private static string Money(decimal amount) => amount.ToString("C", IndianFormat);
 
     private sealed record Notice(IReadOnlyList<StaffContact> Recipients, string Message, string Link);
 
@@ -242,7 +249,12 @@ public class OrderService : IOrderService
         if (roles.Length == 0)
             return;
 
-        var message = $"Order {order.OrderNumber} was {next.ToString().ToLowerInvariant()}";
+        var retailer = await _retailerRepository.GetByIdReadOnlyAsync(order.RetailerId, cancellationToken)
+            ?? throw new InvalidOperationException($"Retailer {order.RetailerId} not found.");
+        var by = await _notificationService.CurrentEmployeeNameAsync(cancellationToken) is { } name ? $" by {name}" : "";
+
+        var message = $"Order {order.OrderNumber} for {retailer.Name} ({Money(order.Total)}) " +
+                      $"was {next.ToString().ToLowerInvariant()}{by}";
         await _notificationService.AddForRolesAsync(order.TenantId, roles, message, $"/orders/{order.Id}", cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
     }
