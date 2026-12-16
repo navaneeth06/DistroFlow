@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
 import AuthLayout from '../components/AuthLayout'
+import PasswordInput from '../components/PasswordInput'
 import { errorMessage } from '../lib/api'
 
 export default function LoginPage() {
@@ -41,7 +42,7 @@ export default function LoginPage() {
         </label>
         <label>
           <span>Password</span>
-          <input type="password" value={password} onChange={e => setPassword(e.target.value)} required />
+          <PasswordInput value={password} onChange={e => setPassword(e.target.value)} required />
         </label>
         {error && <p className="error">{error}</p>}
         <button type="submit" disabled={submitting}>

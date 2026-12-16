@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
 import AuthLayout from '../components/AuthLayout'
+import PasswordInput from '../components/PasswordInput'
 import { errorMessage, request } from '../lib/api'
 
 export default function RegisterPage() {
@@ -58,8 +59,7 @@ export default function RegisterPage() {
         </label>
         <label>
           <span>Password</span>
-          <input
-            type="password"
+          <PasswordInput
             autoComplete="new-password"
             value={password}
             onChange={e => setPassword(e.target.value)}
@@ -70,8 +70,7 @@ export default function RegisterPage() {
         </label>
         <label>
           <span>Confirm password</span>
-          <input
-            type="password"
+          <PasswordInput
             autoComplete="new-password"
             value={confirmPassword}
             onChange={e => setConfirmPassword(e.target.value)}
