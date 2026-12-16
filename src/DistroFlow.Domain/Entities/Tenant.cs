@@ -10,11 +10,7 @@ public class Tenant
 
     public string? Phone { get; set; }
 
-    public string CurrencyCode { get; set; } = "INR";
-
     public string InvoicePrefix { get; set; } = "INV";
-
-    public int FiscalYearStartMonth { get; set; } = 4;
 
     public string TimeZoneId { get; set; } = "Asia/Kolkata";
 

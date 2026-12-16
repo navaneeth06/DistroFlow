@@ -49,9 +49,7 @@ public class TenantService : ITenantService
         tenant.Name = request.Name.Trim();
         tenant.Email = request.Email.NullIfBlank();
         tenant.Phone = request.Phone.NullIfBlank();
-        tenant.CurrencyCode = request.CurrencyCode.Trim().ToUpperInvariant();
         tenant.InvoicePrefix = request.InvoicePrefix.Trim().ToUpperInvariant();
-        tenant.FiscalYearStartMonth = request.FiscalYearStartMonth;
         tenant.TimeZoneId = request.TimeZoneId.Trim();
         tenant.UpdatedAtUtc = DateTime.UtcNow;
 
@@ -106,9 +104,7 @@ public class TenantService : ITenantService
         Name = tenant.Name,
         Email = tenant.Email,
         Phone = tenant.Phone,
-        CurrencyCode = tenant.CurrencyCode,
         InvoicePrefix = tenant.InvoicePrefix,
-        FiscalYearStartMonth = tenant.FiscalYearStartMonth,
         TimeZoneId = tenant.TimeZoneId,
         LogoUrl = tenant.LogoKey is null ? null : _fileStorage.GetUrl(tenant.LogoKey),
         IsActive = tenant.IsActive,

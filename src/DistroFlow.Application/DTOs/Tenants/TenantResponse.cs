@@ -10,11 +10,7 @@ public class TenantResponse
 
     public string? Phone { get; set; }
 
-    public string CurrencyCode { get; set; } = string.Empty;
-
     public string InvoicePrefix { get; set; } = string.Empty;
-
-    public int FiscalYearStartMonth { get; set; }
 
     public string TimeZoneId { get; set; } = string.Empty;
 
