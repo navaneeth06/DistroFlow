@@ -31,6 +31,8 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid
 
     public DbSet<Payment> Payments => Set<Payment>();
 
+    public DbSet<Notification> Notifications => Set<Notification>();
+
     private readonly ICurrentTenant _currentTenant;
 
     public AppDbContext(DbContextOptions<AppDbContext> options, ICurrentTenant currentTenant)
@@ -83,5 +85,8 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid
 
         builder.Entity<Payment>()
             .HasQueryFilter(p => p.TenantId == CurrentTenantId);
+
+        builder.Entity<Notification>()
+            .HasQueryFilter(n => n.TenantId == CurrentTenantId);
     }
 }
