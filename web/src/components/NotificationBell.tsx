@@ -105,8 +105,9 @@ export default function NotificationBell() {
             )}
           </div>
 
-          {(error || listError) && <p className="error">{error || listError}</p>}
-          {list?.items.length === 0 && <p className="muted notification-empty">No notifications yet.</p>}
+          {error && <p className="error">{error}</p>}
+          {listError && <p className="muted notification-empty">Couldn't load notifications. Try again in a moment.</p>}
+          {!listError && list?.items.length === 0 && <p className="muted notification-empty">No notifications yet.</p>}
 
           <ul>
             {list?.items.map(n => (
