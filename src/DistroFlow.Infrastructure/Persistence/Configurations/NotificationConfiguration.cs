@@ -10,7 +10,7 @@ public class NotificationConfiguration : IEntityTypeConfiguration<Notification>
     {
         builder.HasKey(n => n.Id);
 
-        builder.Property(n => n.Message).HasMaxLength(300).IsRequired();
+        builder.Property(n => n.Message).HasMaxLength(500).IsRequired();
         builder.Property(n => n.Link).HasMaxLength(200);
 
         builder.Ignore(n => n.IsRead);
