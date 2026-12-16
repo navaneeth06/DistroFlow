@@ -69,6 +69,7 @@ public class OutstandingReportTests : IClassFixture<ApiIntegrationTestFactory>
         var b = await SetUpAsync();
         var retailerOfA = await CreateRetailerAsync(a, "RET-A", paymentTermsDays: 30);
         var retailerOfB = await CreateRetailerAsync(b, "RET-B", paymentTermsDays: 30);
+        await PlaceAsync(b, retailerOfB, quantity: 50);
         await PayAsync(b, retailerOfB, 500m);
 
         var rows = await ReportAsync(Admin(a));

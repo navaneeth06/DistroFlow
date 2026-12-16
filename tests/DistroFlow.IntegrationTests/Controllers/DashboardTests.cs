@@ -62,15 +62,16 @@ public class DashboardTests : IClassFixture<ApiIntegrationTestFactory>
         var late = await CreateRetailerAsync(setup, "RET-A", paymentTermsDays: 0);
         await MoveAsync(setup, await PlaceAsync(setup, late, quantity: 10), "approve", "dispatch");
         await PayAsync(setup, late, 30m);
-        // Rs 50 invoiced, Rs 20 still on order, Rs 80 paid: owes -10, which must not hide the other's overdue.
+        // Rs 50 invoiced (not due yet), Rs 20 still on order, Rs 60 paid: nothing overdue,
+        // and its payment must not cancel out the other retailer's overdue.
         var ahead = await CreateRetailerAsync(setup, "RET-B", paymentTermsDays: 30);
         await MoveAsync(setup, await PlaceAsync(setup, ahead, quantity: 5), "approve", "dispatch");
         await PlaceAsync(setup, ahead, quantity: 2);
-        await PayAsync(setup, ahead, 80m);
+        await PayAsync(setup, ahead, 60m);
 
         var money = await Admin(setup).GetFromJsonAsync<JsonElement>(MoneyUrl);
 
-        Assert.Equal(60m, money.GetProperty("outstanding").GetDecimal());
+        Assert.Equal(80m, money.GetProperty("outstanding").GetDecimal());
         Assert.Equal(70m, money.GetProperty("overdue").GetDecimal());
         Assert.Equal(150m, money.GetProperty("salesThisMonth").GetDecimal());
     }
