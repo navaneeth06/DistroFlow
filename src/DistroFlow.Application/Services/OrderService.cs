@@ -166,14 +166,19 @@ public class OrderService : IOrderService
 
         // Sorted by product so two orders always take row locks in the same order and can't deadlock.
         // Any failure returns before the commit, so the transaction rolls back earlier reservations too.
+        var ranLow = new List<Product>();
         foreach (var line in order.Lines.OrderBy(l => l.ProductId))
         {
             var needed = line.Quantity + line.FreeQuantity;
-            if (!await _productRepository.TryReserveStockAsync(line.ProductId, needed, cancellationToken))
-            {
-                var current = await _productRepository.GetByIdReadOnlyAsync(line.ProductId, cancellationToken);
+            var reserved = await _productRepository.TryReserveStockAsync(line.ProductId, needed, cancellationToken);
+
+            // Our UPDATE holds the row lock until commit, so this read can't see another order's change.
+            var current = await _productRepository.GetByIdReadOnlyAsync(line.ProductId, cancellationToken);
+            if (!reserved)
                 return OrderErrors.OutOfStock(line.Sku, current?.StockAvailable ?? 0, needed);
-            }
+
+            if (current!.JustRanLow(needed))
+                ranLow.Add(current);
         }
 
         // Taken last: it locks the tenant row, so keep that lock as short as possible.
@@ -181,17 +186,47 @@ public class OrderService : IOrderService
 
         _orderRepository.Add(order);
 
-        var message = $"New order {order.OrderNumber} from {retailer.Name}: {order.Total.ToString("C", IndianFormat)}";
-        var link = $"/orders/{order.Id}";
-        var recipients = await _notificationService.AddForRolesAsync(
-            tenantId, [EmployeeRoles.Approver, EmployeeRoles.Administrator], message, link, cancellationToken);
+        var notices = new List<Notice>
+        {
+            await NotifyAsync(
+                tenantId,
+                [EmployeeRoles.Approver, EmployeeRoles.Administrator],
+                $"New order {order.OrderNumber} from {retailer.Name}: {order.Total.ToString("C", IndianFormat)}",
+                $"/orders/{order.Id}",
+                cancellationToken)
+        };
+
+        foreach (var product in ranLow)
+        {
+            notices.Add(await NotifyAsync(
+                tenantId,
+                [EmployeeRoles.DispatchStaff, EmployeeRoles.Administrator],
+                $"Low stock: {product.Name} ({product.Sku}) has {product.StockAvailable} left",
+                $"/products/{product.Id}/edit",
+                cancellationToken));
+        }
 
         await _unitOfWork.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
-        await _notificationService.EmailAsync(recipients, message, link, cancellationToken);
+        // After the commit, so a rejected order never sends an email.
+        foreach (var notice in notices)
+            await _notificationService.EmailAsync(notice.Recipients, notice.Message, notice.Link, cancellationToken);
 
         return MapToDetails(order);
+    }
+
+    private sealed record Notice(IReadOnlyList<StaffContact> Recipients, string Message, string Link);
+
+    private async Task<Notice> NotifyAsync(
+        Guid tenantId,
+        string[] roles,
+        string message,
+        string link,
+        CancellationToken cancellationToken)
+    {
+        var recipients = await _notificationService.AddForRolesAsync(tenantId, roles, message, link, cancellationToken);
+        return new Notice(recipients, message, link);
     }
 
     // Bell only, no email: approvals and cancellations happen many times a day.

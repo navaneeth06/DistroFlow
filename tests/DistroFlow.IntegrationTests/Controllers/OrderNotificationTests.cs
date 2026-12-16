@@ -124,19 +124,51 @@ public class OrderNotificationTests : IClassFixture<ApiIntegrationTestFactory>
         Assert.Equal(0, await CountNotificationsAsync(shop.Admin.EmployeeId, "Order ORD-000001 was approved"));
     }
 
+    [Fact]
+    public async Task Order_that_takes_stock_low_notifies_dispatch_and_administrators_once()
+    {
+        var shop = await SetUpAsync(creditLimit: 10_000m, stockOnHand: 12);
+        var dispatch = await InviteAsync(shop.Admin, EmployeeRoles.DispatchStaff);
+        var sales = await InviteAsync(shop.Admin, EmployeeRoles.SalesStaff);
+        const string lowStock = "Low stock: Atta 5kg (ATTA-5KG) has 9 left";
+
+        await PlaceForIdAsync(shop);
+        var second = await PlaceAsync(shop, quantity: 1);
+
+        Assert.Equal(HttpStatusCode.Created, second.StatusCode);
+        Assert.Equal(1, await CountNotificationsAsync(dispatch.EmployeeId, lowStock));
+        Assert.Equal(1, await CountNotificationsAsync(shop.Admin.EmployeeId, lowStock));
+        Assert.Equal(0, await CountNotificationsAsync(sales.EmployeeId, lowStock));
+        Assert.Equal(0, await CountNotificationsAsync(shop.Admin.EmployeeId, "Low stock: Atta 5kg (ATTA-5KG) has 8 left"));
+
+        var adminEmails = await _factory.Emails.WaitForAsync(shop.Admin.Email, count: 3);
+        Assert.Single(adminEmails, e => e.Subject == lowStock);
+        Assert.Contains($"/products/{shop.Product}/edit", adminEmails.Single(e => e.Subject == lowStock).TextBody);
+    }
+
+    [Fact]
+    public async Task Order_that_leaves_plenty_of_stock_sends_no_low_stock_notice()
+    {
+        var shop = await SetUpAsync(creditLimit: 10_000m, stockOnHand: 14);
+
+        await PlaceForIdAsync(shop);
+
+        Assert.Equal(1, await CountNotificationsAsync(shop.Admin.EmployeeId));
+    }
+
     // One product at Rs 100 on the retailer's price list.
     private sealed record Shop(RegisteredDistributor Admin, Guid Product, Guid Retailer);
 
     private sealed record Invitee(Guid EmployeeId, string Email);
 
-    private async Task<Shop> SetUpAsync(decimal creditLimit)
+    private async Task<Shop> SetUpAsync(decimal creditLimit, int stockOnHand = 1000)
     {
         var admin = await TestAuth.RegisterAndLoginAsync(_anonymous);
         var shop = new Shop(admin, Guid.Empty, Guid.Empty);
 
         var product = await PostForIdAsync(shop, "/api/v1/products",
             new { sku = "ATTA-5KG", name = "Atta 5kg", unit = ProductUnits.Piece });
-        var stock = await AsAdmin(shop).PutAsJsonAsync($"/api/v1/products/{product}/stock", new { stockOnHand = 1000 });
+        var stock = await AsAdmin(shop).PutAsJsonAsync($"/api/v1/products/{product}/stock", new { stockOnHand });
         Assert.Equal(HttpStatusCode.OK, stock.StatusCode);
         var priceList = await PostForIdAsync(shop, "/api/v1/price-lists", new { name = "Retail" });
         var price = await AsAdmin(shop).PutAsJsonAsync($"/api/v1/price-lists/{priceList}/items/{product}", new { price = 100m });

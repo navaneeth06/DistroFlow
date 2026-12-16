@@ -29,6 +29,13 @@ public class Product
 
     public int StockAvailable => StockOnHand - StockReserved;
 
+    // At or below this many available units the product counts as low on stock.
+    public const int LowStockAt = 10;
+
+    // True only for the order that took the stock from above the line to at or below it.
+    public bool JustRanLow(int unitsTaken) =>
+        StockAvailable <= LowStockAt && StockAvailable + unitsTaken > LowStockAt;
+
     // Inactive products stay in history but can't be ordered.
     public bool IsActive { get; private set; } = true;
 

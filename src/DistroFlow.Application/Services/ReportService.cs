@@ -4,12 +4,12 @@ using DistroFlow.Application.DTOs.Reports;
 using DistroFlow.Application.Interfaces.Identity;
 using DistroFlow.Application.Interfaces.Repositories;
 using DistroFlow.Application.Interfaces.Services;
+using DistroFlow.Domain.Entities;
 
 namespace DistroFlow.Application.Services;
 
 public class ReportService : IReportService
 {
-    private const int LowStockAt = 10;
     private const int TrendDays = 30;
     private const int LowStockListed = 5;
 
@@ -78,15 +78,15 @@ public class ReportService : IReportService
 
     public async Task<WorkSummaryResponse> WorkSummaryAsync(CancellationToken cancellationToken = default)
     {
-        var counts = await _reportRepository.GetWorkCountsAsync(LowStockAt, cancellationToken);
-        var lowStock = await _reportRepository.ListLowStockAsync(LowStockAt, LowStockListed, cancellationToken);
+        var counts = await _reportRepository.GetWorkCountsAsync(Product.LowStockAt, cancellationToken);
+        var lowStock = await _reportRepository.ListLowStockAsync(Product.LowStockAt, LowStockListed, cancellationToken);
 
         return new WorkSummaryResponse
         {
             AwaitingApproval = counts.AwaitingApproval,
             AwaitingDispatch = counts.AwaitingDispatch,
             LowStock = counts.LowStock,
-            LowStockAt = LowStockAt,
+            LowStockAt = Product.LowStockAt,
             LowStockProducts = lowStock
                 .Select(p => new LowStockProductResponse { ProductId = p.ProductId, Sku = p.Sku, Name = p.Name, Available = p.Available })
                 .ToList()

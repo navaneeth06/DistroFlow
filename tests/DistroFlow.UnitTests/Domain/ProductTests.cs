@@ -63,4 +63,19 @@ public class ProductTests
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => new Product().SetStockOnHand(-1, Now));
     }
+
+    // Available after the order, units the order took.
+    [Theory]
+    [InlineData(9, 3, true)]
+    [InlineData(10, 3, true)]
+    [InlineData(0, 11, true)]
+    [InlineData(11, 3, false)]
+    [InlineData(8, 1, false)]
+    public void Just_ran_low_only_when_the_order_crossed_the_line(int availableAfter, int unitsTaken, bool expected)
+    {
+        var product = new Product();
+        product.SetStockOnHand(availableAfter, Now);
+
+        Assert.Equal(expected, product.JustRanLow(unitsTaken));
+    }
 }
