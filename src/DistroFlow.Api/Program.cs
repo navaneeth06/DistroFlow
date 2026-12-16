@@ -1,7 +1,9 @@
 using DistroFlow.Api.Extensions;
 using DistroFlow.Application;
 using DistroFlow.Infrastructure;
+using DistroFlow.Infrastructure.Persistence;
 using DistroFlow.Infrastructure.Storage;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Serilog;
@@ -22,6 +24,13 @@ builder.Services.AddFrontendLinks(builder.Configuration);
 builder.Services.AddAuthRateLimiting(builder.Configuration);
 
 var app = builder.Build();
+
+// The container starts against an empty or older database. Dev and tests run migrations themselves.
+if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
+}
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
@@ -51,12 +60,26 @@ app.Map(LocalFileStorage.UrlPath, media => media.UseStaticFiles(new StaticFileOp
     }
 }));
 
+// The built React app, copied into wwwroot by the Dockerfile. In dev, Vite serves it instead.
+var hasWebApp = File.Exists(Path.Combine(app.Environment.WebRootPath ?? "", "index.html"));
+if (hasWebApp)
+    app.UseStaticFiles();
+
 app.UseRateLimiter();
 
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+
+if (hasWebApp)
+{
+    // Unknown API paths stay a 404 instead of getting the React page.
+    app.MapFallback("api/{**path}", () => Results.NotFound());
+
+    // Any other path is a React route (/orders/123, /set-password, ...), so serve the app and let it route.
+    app.MapFallbackToFile("index.html").AllowAnonymous();
+}
 
 app.Run();
 

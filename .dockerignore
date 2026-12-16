@@ -1,0 +1,11 @@
+**/bin
+**/obj
+**/node_modules
+web/dist
+src/DistroFlow.Api/storage
+tests
+docs
+.git
+.github
+.claude
+.env
