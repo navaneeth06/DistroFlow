@@ -85,7 +85,10 @@ public class Employee
             return;
         }
 
-        DeactivatedAtUtc ??= utcNow;
+        // Erasing can't be undone, so it's always a separate step after the reversible deactivate.
+        if (Status == EmployeeStatus.Active)
+            throw new InvalidOperationException("Deactivate the employee before anonymising them.");
+
         Status = EmployeeStatus.Anonymised;
         AnonymisedAtUtc = utcNow;
         UpdatedAtUtc = utcNow;

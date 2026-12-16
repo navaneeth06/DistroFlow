@@ -3,7 +3,10 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using DistroFlow.Application.Interfaces.Identity;
 using DistroFlow.Domain.Constants;
+using DistroFlow.Infrastructure.Identity;
 using DistroFlow.IntegrationTests.Infrastructure;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace DistroFlow.IntegrationTests.Controllers;
@@ -173,6 +176,83 @@ public class EmployeeStatusTests : IClassFixture<ApiIntegrationTestFactory>
         Assert.Equal(HttpStatusCode.Unauthorized, (await LoginAsync(employeeOfB.Email)).StatusCode);
     }
 
+    [Fact]
+    public async Task Anonymising_a_deactivated_employee_erases_their_data_and_login()
+    {
+        var owner = await TestAuth.RegisterAndLoginAsync(_anonymous);
+        var employee = await InviteAndAcceptAsync(owner, EmployeeRoles.SalesStaff);
+        await PostAsync(owner, $"{employee.Id}/deactivate");
+
+        var response = await PostAsync(owner, $"{employee.Id}/anonymise");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var data = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Anonymised", data.GetProperty("status").GetString());
+        Assert.Equal("Former employee", data.GetProperty("fullName").GetString());
+        Assert.Equal(JsonValueKind.Null, data.GetProperty("email").ValueKind);
+        Assert.Empty(data.GetProperty("roles").EnumerateArray());
+
+        // The login row is deleted, so the old email can't sign in but can be invited again.
+        Assert.Equal(0, await CountLoginsAsync(employee.Email));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await LoginAsync(employee.Email)).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await InviteAsync(owner, employee.Email, EmployeeRoles.SalesStaff)).StatusCode);
+    }
+
+    [Fact]
+    public async Task An_active_employee_must_be_deactivated_before_anonymising()
+    {
+        var owner = await TestAuth.RegisterAndLoginAsync(_anonymous);
+        var employee = await InviteAndAcceptAsync(owner, EmployeeRoles.SalesStaff);
+
+        var response = await PostAsync(owner, $"{employee.Id}/anonymise");
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await LoginAsync(employee.Email)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Anonymising_twice_returns_409()
+    {
+        var owner = await TestAuth.RegisterAndLoginAsync(_anonymous);
+        var employee = await InviteAndAcceptAsync(owner, EmployeeRoles.SalesStaff);
+        await PostAsync(owner, $"{employee.Id}/deactivate");
+        await PostAsync(owner, $"{employee.Id}/anonymise");
+
+        var again = await PostAsync(owner, $"{employee.Id}/anonymise");
+
+        Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
+    }
+
+    [Fact]
+    public async Task Anonymising_another_distributors_employee_returns_404()
+    {
+        var a = await TestAuth.RegisterAndLoginAsync(_anonymous);
+        var b = await TestAuth.RegisterAndLoginAsync(_anonymous);
+        var employeeOfB = await InviteAndAcceptAsync(b, EmployeeRoles.SalesStaff);
+        await PostAsync(b, $"{employeeOfB.Id}/deactivate");
+
+        var response = await PostAsync(a, $"{employeeOfB.Id}/anonymise");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        var stillThere = await TestAuth.CreateClientWithToken(_factory, b.AccessToken)
+            .GetFromJsonAsync<JsonElement>($"/api/v1/employees/{employeeOfB.Id}");
+        Assert.Equal("Deactivated", stillThere.GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public async Task Only_an_administrator_can_anonymise()
+    {
+        var owner = await TestAuth.RegisterAndLoginAsync(_anonymous);
+        var employee = await InviteAndAcceptAsync(owner, EmployeeRoles.SalesStaff);
+        await PostAsync(owner, $"{employee.Id}/deactivate");
+        var accountsToken = TestAuth.IssueToken(_factory, owner.TenantId, EmployeeRoles.AccountsStaff);
+
+        var response = await TestAuth.CreateClientWithToken(_factory, accountsToken)
+            .PostAsync($"/api/v1/employees/{employee.Id}/anonymise", null);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
     private sealed record AcceptedEmployee(Guid Id, string Email);
 
     private async Task<AcceptedEmployee> InviteAndAcceptAsync(RegisteredDistributor admin, string role)
@@ -200,6 +280,13 @@ public class EmployeeStatusTests : IClassFixture<ApiIntegrationTestFactory>
 
     private Task<HttpResponseMessage> LoginAsync(string email, string password = EmployeePassword) =>
         _anonymous.PostAsJsonAsync("/api/v1/auth/login", new { email, password });
+
+    private async Task<int> CountLoginsAsync(string email)
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>().Users;
+        return await users.CountAsync(u => u.Email == email);
+    }
 
     private async Task<int> CountActiveAdministratorsAsync(Guid tenantId)
     {

@@ -42,6 +42,9 @@ public interface IIdentityService
         bool isActive,
         CancellationToken cancellationToken = default);
 
+    // Removes the login with its email and password hash; the employee row stays.
+    Task DeleteUserAsync(Guid userId, CancellationToken cancellationToken = default);
+
     Task<int> CountActiveAdministratorsAsync(
         Guid tenantId,
         CancellationToken cancellationToken = default);

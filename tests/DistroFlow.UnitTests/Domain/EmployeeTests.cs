@@ -57,6 +57,7 @@ public class EmployeeTests
         var id = employee.Id;
         var tenantId = employee.TenantId;
 
+        employee.Deactivate(Now);
         employee.Anonymise(Now);
 
         Assert.Equal(EmployeeStatus.Anonymised, employee.Status);
@@ -68,6 +69,15 @@ public class EmployeeTests
         Assert.Equal(Now, employee.DeactivatedAtUtc);
         Assert.Equal(id, employee.Id);
         Assert.Equal(tenantId, employee.TenantId);
+    }
+
+    [Fact]
+    public void An_active_employee_must_be_deactivated_before_anonymising()
+    {
+        var employee = CreateEmployee();
+
+        Assert.Throws<InvalidOperationException>(() => employee.Anonymise(Now));
+        Assert.Equal(EmployeeStatus.Active, employee.Status);
     }
 
     [Fact]
@@ -109,6 +119,7 @@ public class EmployeeTests
     public void Anonymised_employee_cannot_be_edited()
     {
         var employee = CreateEmployee();
+        employee.Deactivate(Now);
         employee.Anonymise(Now);
 
         Assert.Throws<InvalidOperationException>(
@@ -122,6 +133,7 @@ public class EmployeeTests
     public void Anonymised_employee_cannot_be_reactivated()
     {
         var employee = CreateEmployee();
+        employee.Deactivate(Now);
         employee.Anonymise(Now);
 
         Assert.Throws<InvalidOperationException>(() => employee.Reactivate(Now));

@@ -56,6 +56,10 @@ public class EmployeesController : ControllerBase
     public async Task<IActionResult> Reactivate(Guid id, CancellationToken cancellationToken) =>
         this.ToActionResult(await _employeeService.ReactivateAsync(id, cancellationToken));
 
+    [HttpPost("{id:guid}/anonymise")]
+    public async Task<IActionResult> Anonymise(Guid id, CancellationToken cancellationToken) =>
+        this.ToActionResult(await _employeeService.AnonymiseAsync(id, cancellationToken));
+
     [HttpPost("{id:guid}/resend-invite")]
     public async Task<IActionResult> ResendInvite(Guid id, CancellationToken cancellationToken) =>
         this.ToAcceptedResult(await _employeeService.ResendInviteAsync(id, cancellationToken));
