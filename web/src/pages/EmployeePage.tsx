@@ -169,7 +169,20 @@ function AccessPanel({ employee, onChanged }: { employee: Employee; onChanged: (
             Deactivate
           </button>
         ) : (
-          <button onClick={() => run('reactivate')}>Reactivate</button>
+          <>
+            <button
+              className="secondary danger-text"
+              onClick={() =>
+                run(
+                  'anonymise',
+                  `Erase ${employee.fullName}'s personal data? Their name, phone, employee code and login are removed for good. Orders they handled are kept. This can't be undone.`,
+                )
+              }
+            >
+              Erase personal data
+            </button>
+            <button onClick={() => run('reactivate')}>Reactivate</button>
+          </>
         )}
       </div>
       {message && <p className="success">{message}</p>}
