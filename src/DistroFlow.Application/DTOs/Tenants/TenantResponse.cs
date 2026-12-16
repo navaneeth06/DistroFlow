@@ -10,6 +10,14 @@ public class TenantResponse
 
     public string? Phone { get; set; }
 
+    public string? AddressLine { get; set; }
+
+    public string? City { get; set; }
+
+    public string? State { get; set; }
+
+    public string? PinCode { get; set; }
+
     public string InvoicePrefix { get; set; } = string.Empty;
 
     public string TimeZoneId { get; set; } = string.Empty;

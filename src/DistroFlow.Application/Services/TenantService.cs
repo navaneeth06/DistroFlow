@@ -47,8 +47,12 @@ public class TenantService : ITenantService
             return TenantErrors.NotFound;
 
         tenant.Name = request.Name.Trim();
-        tenant.Email = request.Email.NullIfBlank();
+        tenant.Email = request.Email.Trim();
         tenant.Phone = request.Phone.NullIfBlank();
+        tenant.AddressLine = request.AddressLine.Trim();
+        tenant.City = request.City.Trim();
+        tenant.State = request.State;
+        tenant.PinCode = request.PinCode;
         tenant.InvoicePrefix = request.InvoicePrefix.Trim().ToUpperInvariant();
         tenant.TimeZoneId = request.TimeZoneId.Trim();
         tenant.UpdatedAtUtc = DateTime.UtcNow;
@@ -104,6 +108,10 @@ public class TenantService : ITenantService
         Name = tenant.Name,
         Email = tenant.Email,
         Phone = tenant.Phone,
+        AddressLine = tenant.AddressLine,
+        City = tenant.City,
+        State = tenant.State,
+        PinCode = tenant.PinCode,
         InvoicePrefix = tenant.InvoicePrefix,
         TimeZoneId = tenant.TimeZoneId,
         LogoUrl = tenant.LogoKey is null ? null : _fileStorage.GetUrl(tenant.LogoKey),

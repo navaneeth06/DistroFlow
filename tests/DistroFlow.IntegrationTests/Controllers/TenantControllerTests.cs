@@ -70,7 +70,13 @@ public class TenantControllerTests : IClassFixture<ApiIntegrationTestFactory>
         Assert.Equal("UPD", data.GetProperty("invoicePrefix").GetString());
         Assert.NotNull(data.GetProperty("updatedAtUtc").GetString());
 
-        Assert.Equal("Updated Distributor", (await LoadTenantAsync(a.TenantId)).Name);
+        var saved = await LoadTenantAsync(a.TenantId);
+        Assert.Equal("Updated Distributor", saved.Name);
+        Assert.Equal("updated@test.com", saved.Email);
+        Assert.Equal("45 Anna Salai", saved.AddressLine);
+        Assert.Equal("Chennai", saved.City);
+        Assert.Equal("Tamil Nadu", saved.State);
+        Assert.Equal("600002", saved.PinCode);
         Assert.Equal(b.BusinessName, (await LoadTenantAsync(b.TenantId)).Name);
     }
 
@@ -97,8 +103,13 @@ public class TenantControllerTests : IClassFixture<ApiIntegrationTestFactory>
         var body = new
         {
             name = "Still Active Distributor",
+            email = "owner@test.com",
             invoicePrefix = "INV",
             timeZoneId = "Asia/Kolkata",
+            addressLine = "45 Anna Salai",
+            city = "Chennai",
+            state = "Tamil Nadu",
+            pinCode = "600002",
             isActive = false
         };
         var response = await TestAuth.CreateClientWithToken(_factory, a.AccessToken).PutAsJsonAsync(TenantUrl, body);
@@ -115,7 +126,9 @@ public class TenantControllerTests : IClassFixture<ApiIntegrationTestFactory>
         {
             name = "X", // too short
             invoicePrefix = "I", // too short
-            timeZoneId = "Not/AZone"
+            timeZoneId = "Not/AZone",
+            state = "Atlantis",
+            pinCode = "12345"
         };
 
         var response = await TestAuth.CreateClientWithToken(_factory, a.AccessToken).PutAsJsonAsync(TenantUrl, invalid);
@@ -125,6 +138,11 @@ public class TenantControllerTests : IClassFixture<ApiIntegrationTestFactory>
         Assert.True(errors.TryGetProperty("Name", out _));
         Assert.True(errors.TryGetProperty("InvoicePrefix", out _));
         Assert.True(errors.TryGetProperty("TimeZoneId", out _));
+        Assert.True(errors.TryGetProperty("Email", out _));
+        Assert.True(errors.TryGetProperty("AddressLine", out _));
+        Assert.True(errors.TryGetProperty("City", out _));
+        Assert.True(errors.TryGetProperty("State", out _));
+        Assert.True(errors.TryGetProperty("PinCode", out _));
     }
 
     private static object ValidUpdate(string name) => new
@@ -133,7 +151,11 @@ public class TenantControllerTests : IClassFixture<ApiIntegrationTestFactory>
         email = "updated@test.com",
         phone = "+919876543210",
         invoicePrefix = "UPD",
-        timeZoneId = "Asia/Kolkata"
+        timeZoneId = "Asia/Kolkata",
+        addressLine = "45 Anna Salai",
+        city = "Chennai",
+        state = "Tamil Nadu",
+        pinCode = "600002"
     };
 
     private async Task<Domain.Entities.Tenant> LoadTenantAsync(Guid tenantId)
