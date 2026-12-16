@@ -36,6 +36,46 @@ public class PaymentTests : IClassFixture<ApiIntegrationTestFactory>
     }
 
     [Fact]
+    public async Task Payment_more_than_the_outstanding_is_refused()
+    {
+        var setup = await SetUpAsync();
+
+        var response = await Admin(setup).PostAsJsonAsync(PaymentsUrl,
+            new { retailerId = setup.Retailer, amount = 1_000.01m, receivedOn = Today });
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Payment is more than the outstanding balance of 1000.00.", problem.GetProperty("detail").GetString());
+        Assert.Empty(await ListAsync(setup));
+    }
+
+    [Fact]
+    public async Task Paying_off_the_whole_outstanding_is_accepted_and_nothing_more()
+    {
+        var setup = await SetUpAsync();
+
+        await PayAsync(setup, 1_000m);
+        var extra = await Admin(setup).PostAsJsonAsync(PaymentsUrl, new { retailerId = setup.Retailer, amount = 1m, receivedOn = Today });
+
+        Assert.Equal(HttpStatusCode.Conflict, extra.StatusCode);
+        Assert.Single(await ListAsync(setup));
+    }
+
+    [Fact]
+    public async Task Concurrent_payments_cannot_overpay()
+    {
+        // Five Rs 300 payments at once against Rs 1,000 owed: only three fit.
+        var setup = await SetUpAsync();
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ =>
+            Admin(setup).PostAsJsonAsync(PaymentsUrl, new { retailerId = setup.Retailer, amount = 300m, receivedOn = Today })));
+
+        Assert.Equal(3, responses.Count(r => r.StatusCode == HttpStatusCode.Created));
+        Assert.Equal(2, responses.Count(r => r.StatusCode == HttpStatusCode.Conflict));
+        Assert.Equal(3, (await ListAsync(setup)).Count);
+    }
+
+    [Fact]
     public async Task Only_administrators_and_accounts_staff_record_payments()
     {
         var setup = await SetUpAsync();
@@ -83,15 +123,24 @@ public class PaymentTests : IClassFixture<ApiIntegrationTestFactory>
 
     private sealed record Setup(RegisteredDistributor Admin, Guid Retailer);
 
-    // One retailer is all a payment needs.
+    // A retailer with one Rs 1,000 order, so there is something to pay.
     private async Task<Setup> SetUpAsync()
     {
         var admin = await TestAuth.RegisterAndLoginAsync(_anonymous);
         var client = TestAuth.CreateClientWithToken(_factory, admin.AccessToken);
 
+        var soap = await PostForIdAsync(client, "/api/v1/products", new { sku = "SOAP-1", name = "Soap", unit = ProductUnits.Piece });
+        Assert.Equal(HttpStatusCode.OK,
+            (await client.PutAsJsonAsync($"/api/v1/products/{soap}/stock", new { stockOnHand = 1000 })).StatusCode);
         var priceList = await PostForIdAsync(client, "/api/v1/price-lists", new { name = "Retail" });
+        Assert.Equal(HttpStatusCode.OK,
+            (await client.PutAsJsonAsync($"/api/v1/price-lists/{priceList}/items/{soap}", new { price = 10m })).StatusCode);
         var retailer = await PostForIdAsync(client, "/api/v1/retailers",
             new { code = "RET-1", name = "Store", phone = "+919876543210", priceListId = priceList });
+        Assert.Equal(HttpStatusCode.OK,
+            (await client.PutAsJsonAsync($"/api/v1/retailers/{retailer}/credit-limit", new { creditLimit = 5_000m })).StatusCode);
+        await PostForIdAsync(client, "/api/v1/orders",
+            new { retailerId = retailer, lines = new[] { new { productId = soap, quantity = 100 } } });
 
         return new Setup(admin, retailer);
     }
