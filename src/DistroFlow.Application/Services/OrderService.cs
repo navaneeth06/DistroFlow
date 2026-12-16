@@ -108,6 +108,8 @@ public class OrderService : IOrderService
         if (next == OrderStatus.Dispatched)
             await IssueInvoiceAsync(order, cancellationToken);
 
+        await NotifyMovedAsync(order, next, cancellationToken);
+
         await transaction.CommitAsync(cancellationToken);
 
         return MapToDetails(order);
@@ -190,6 +192,24 @@ public class OrderService : IOrderService
         await _notificationService.EmailAsync(recipients, message, link, cancellationToken);
 
         return MapToDetails(order);
+    }
+
+    // Bell only, no email: approvals and cancellations happen many times a day.
+    private async Task NotifyMovedAsync(Order order, OrderStatus next, CancellationToken cancellationToken)
+    {
+        string[] roles = next switch
+        {
+            OrderStatus.Approved => [EmployeeRoles.DispatchStaff, EmployeeRoles.Administrator],
+            OrderStatus.Cancelled => [EmployeeRoles.SalesStaff, EmployeeRoles.DispatchStaff, EmployeeRoles.Administrator],
+            _ => []
+        };
+
+        if (roles.Length == 0)
+            return;
+
+        var message = $"Order {order.OrderNumber} was {next.ToString().ToLowerInvariant()}";
+        await _notificationService.AddForRolesAsync(order.TenantId, roles, message, $"/orders/{order.Id}", cancellationToken);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
     }
 
     // Same transaction as the dispatch: either the goods leave and are invoiced, or neither happens.

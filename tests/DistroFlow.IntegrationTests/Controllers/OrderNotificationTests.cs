@@ -74,6 +74,56 @@ public class OrderNotificationTests : IClassFixture<ApiIntegrationTestFactory>
         Assert.DoesNotContain(_factory.Emails.Sent, e => e.To == shop.Admin.Email);
     }
 
+    [Fact]
+    public async Task Approved_order_notifies_dispatch_and_administrators_in_the_bell_only()
+    {
+        var shop = await SetUpAsync(creditLimit: 10_000m);
+        var sales = await InviteAsync(shop.Admin, EmployeeRoles.SalesStaff);
+        var dispatch = await InviteAsync(shop.Admin, EmployeeRoles.DispatchStaff);
+        var orderId = await PlaceForIdAsync(shop);
+
+        var response = await AsAdmin(shop).PostAsync($"/api/v1/orders/{orderId}/approve", null);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        const string approved = "Order ORD-000001 was approved";
+        Assert.Equal(1, await CountNotificationsAsync(dispatch.EmployeeId, approved));
+        Assert.Equal(1, await CountNotificationsAsync(shop.Admin.EmployeeId, approved));
+        Assert.Equal(0, await CountNotificationsAsync(sales.EmployeeId, approved));
+        Assert.DoesNotContain(_factory.Emails.Sent, e => e.Subject == approved);
+    }
+
+    [Fact]
+    public async Task Cancelled_order_notifies_sales_dispatch_and_administrators()
+    {
+        var shop = await SetUpAsync(creditLimit: 10_000m);
+        var sales = await InviteAsync(shop.Admin, EmployeeRoles.SalesStaff);
+        var dispatch = await InviteAsync(shop.Admin, EmployeeRoles.DispatchStaff);
+        var approver = await InviteAsync(shop.Admin, EmployeeRoles.Approver);
+        var orderId = await PlaceForIdAsync(shop);
+
+        var response = await AsAdmin(shop).PostAsync($"/api/v1/orders/{orderId}/cancel", null);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        const string cancelled = "Order ORD-000001 was cancelled";
+        Assert.Equal(1, await CountNotificationsAsync(sales.EmployeeId, cancelled));
+        Assert.Equal(1, await CountNotificationsAsync(dispatch.EmployeeId, cancelled));
+        Assert.Equal(1, await CountNotificationsAsync(shop.Admin.EmployeeId, cancelled));
+        Assert.Equal(0, await CountNotificationsAsync(approver.EmployeeId, cancelled));
+    }
+
+    [Fact]
+    public async Task Refused_move_notifies_no_one()
+    {
+        var shop = await SetUpAsync(creditLimit: 10_000m);
+        var orderId = await PlaceForIdAsync(shop);
+        await AsAdmin(shop).PostAsync($"/api/v1/orders/{orderId}/cancel", null);
+
+        var response = await AsAdmin(shop).PostAsync($"/api/v1/orders/{orderId}/approve", null);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal(0, await CountNotificationsAsync(shop.Admin.EmployeeId, "Order ORD-000001 was approved"));
+    }
+
     // One product at Rs 100 on the retailer's price list.
     private sealed record Shop(RegisteredDistributor Admin, Guid Product, Guid Retailer);
 
@@ -118,13 +168,21 @@ public class OrderNotificationTests : IClassFixture<ApiIntegrationTestFactory>
                 lines = new[] { new { productId = shop.Product, quantity } }
             });
 
+    private async Task<Guid> PlaceForIdAsync(Shop shop)
+    {
+        var response = await PlaceAsync(shop, quantity: 3);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+    }
+
     // Outside a request there is no tenant, so read past the filter.
-    private async Task<int> CountNotificationsAsync(Guid employeeId)
+    private async Task<int> CountNotificationsAsync(Guid employeeId, string? message = null)
     {
         await using var scope = _factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
-        return await db.Notifications.IgnoreQueryFilters().CountAsync(n => n.EmployeeId == employeeId);
+        return await db.Notifications.IgnoreQueryFilters()
+            .CountAsync(n => n.EmployeeId == employeeId && (message == null || n.Message == message));
     }
 
     private async Task<Guid> PostForIdAsync(Shop shop, string url, object body)
