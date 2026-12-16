@@ -144,30 +144,48 @@ a:hover {
 
 .notification-panel {
   position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
+  top: calc(100% + 12px);
+  right: -8px;
   z-index: 10;
-  width: 340px;
+  width: 360px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 16px 40px rgb(16 24 40 / 0.16);
+}
+
+/* The bubble's pointer, aimed at the bell. */
+.notification-panel::before {
+  content: '';
+  position: absolute;
+  top: -7px;
+  right: 20px;
+  width: 12px;
+  height: 12px;
+  border-top: 1px solid var(--border);
+  border-left: 1px solid var(--border);
+  background: var(--surface);
+  transform: rotate(45deg);
+}
+
+.notification-body {
   max-height: 420px;
   overflow-y: auto;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: 0 12px 32px rgb(16 24 40 / 0.18);
+  padding: 4px 8px 8px;
 }
 
 .notification-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 16px;
+  padding: 14px 16px;
   border-bottom: 1px solid var(--border);
 }
 
 .notification-panel .error,
 .notification-empty {
   margin: 0;
-  padding: 12px 16px;
+  padding: 12px 8px;
 }
 
 .notification-panel ul {
@@ -176,15 +194,25 @@ a:hover {
   list-style: none;
 }
 
+.notification-group {
+  margin: 0;
+  padding: 10px 8px 6px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
 .notification-panel button.notification {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: flex-start;
+  gap: 12px;
   width: 100%;
-  padding: 10px 16px;
+  margin-bottom: 4px;
+  padding: 10px 12px;
   border: none;
-  border-bottom: 1px solid var(--border);
-  border-radius: 0;
+  border-radius: 12px;
   background: none;
   color: var(--muted);
   font-weight: 400;
@@ -196,15 +224,33 @@ a:hover {
 }
 
 .notification-panel button.notification.unread {
-  background: var(--accent-soft);
+  background: #f0f8f3;
   color: var(--text);
-  font-weight: 500;
 }
 
-.notification-panel button.notification small {
+.notification-panel button.notification.unread:hover {
+  background: var(--accent-soft);
+}
+
+.notification-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.notification-text small {
   color: var(--muted);
   font-size: 12px;
-  font-weight: 400;
+}
+
+.unread-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--accent);
 }
 
 /* Page */

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { errorMessage, request } from '../lib/api'
-import { formatDateTime } from '../lib/dates'
+import { formatDateTime, isSameLocalDay, timeAgo } from '../lib/dates'
 import type { AppNotification, Paged } from '../lib/types'
 import { useFetch } from '../lib/useFetch'
 
@@ -105,22 +105,56 @@ export default function NotificationBell() {
             )}
           </div>
 
-          {error && <p className="error">{error}</p>}
-          {listError && <p className="muted notification-empty">Couldn't load notifications. Try again in a moment.</p>}
-          {!listError && list?.items.length === 0 && <p className="muted notification-empty">No notifications yet.</p>}
-
-          <ul>
-            {list?.items.map(n => (
-              <li key={n.id}>
-                <button className={n.isRead ? 'notification' : 'notification unread'} onClick={() => openNotification(n)}>
-                  <span>{n.message}</span>
-                  <small>{formatDateTime(n.createdAtUtc)}</small>
-                </button>
-              </li>
-            ))}
-          </ul>
+          <div className="notification-body">
+            {error && <p className="error">{error}</p>}
+            {listError && <p className="muted notification-empty">Couldn't load notifications. Try again in a moment.</p>}
+            {!listError && list?.items.length === 0 && <p className="muted notification-empty">No notifications yet.</p>}
+            {list && list.items.length > 0 && <NotificationList items={list.items} onOpen={openNotification} />}
+          </div>
         </div>
       )}
     </div>
+  )
+}
+
+type NotificationListProps = {
+  items: AppNotification[]
+  onOpen: (notification: AppNotification) => void
+}
+
+// Mounted each time the panel opens, so "now" is fresh without calling new Date() during render.
+function NotificationList({ items, onOpen }: NotificationListProps) {
+  const [now] = useState(() => new Date())
+  const today = items.filter(n => isSameLocalDay(n.createdAtUtc, now))
+  const earlier = items.filter(n => !isSameLocalDay(n.createdAtUtc, now))
+
+  function group(title: string, group: AppNotification[]) {
+    if (group.length === 0) return null
+
+    return (
+      <>
+        <h3 className="notification-group">{title}</h3>
+        <ul>
+          {group.map(n => (
+            <li key={n.id}>
+              <button className={n.isRead ? 'notification' : 'notification unread'} onClick={() => onOpen(n)}>
+                <span className="notification-text">
+                  <span>{n.message}</span>
+                  <small title={formatDateTime(n.createdAtUtc)}>{timeAgo(n.createdAtUtc, now)}</small>
+                </span>
+                {!n.isRead && <span className="unread-dot" aria-label="Unread" />}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </>
+    )
+  }
+
+  return (
+    <>
+      {group('Today', today)}
+      {group('Earlier', earlier)}
+    </>
   )
 }
