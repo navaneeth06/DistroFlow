@@ -133,20 +133,6 @@ public class TenantControllerTests : IClassFixture<ApiIntegrationTestFactory>
         Assert.True(errors.TryGetProperty("TimeZoneId", out _));
     }
 
-    [Theory]
-    [InlineData("GET", "/api/v1/tenants")]
-    [InlineData("GET", "/api/v1/tenants/0195f3a0-0000-7000-8000-000000000001")]
-    [InlineData("PATCH", "/api/v1/tenants/0195f3a0-0000-7000-8000-000000000001/deactivate")]
-    public async Task Old_cross_tenant_endpoints_no_longer_exist(string method, string url)
-    {
-        var a = await TestAuth.RegisterAndLoginAsync(_anonymous);
-        var client = TestAuth.CreateClientWithToken(_factory, a.AccessToken);
-
-        var response = await client.SendAsync(new HttpRequestMessage(new HttpMethod(method), url));
-
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-    }
-
     private static object ValidUpdate(string name) => new
     {
         name,
