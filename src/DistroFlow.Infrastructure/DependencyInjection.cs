@@ -8,6 +8,10 @@ using DistroFlow.Infrastructure.Identity;
 using DistroFlow.Infrastructure.Persistence;
 using DistroFlow.Infrastructure.Repositories;
 using DistroFlow.Infrastructure.Storage;
+using Hangfire;
+using Hangfire.AspNetCore;
+using Hangfire.PostgreSql;
+using Hangfire.PostgreSql.Factories;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -49,9 +53,22 @@ public static class DependencyInjection
             .ValidateOnStart();
 
         services.AddScoped<IEmailSender, SmtpEmailSender>();
-        services.AddSingleton<EmailQueue>();
-        services.AddSingleton<IEmailQueue>(sp => sp.GetRequiredService<EmailQueue>());
-        services.AddHostedService<EmailSendingService>();
+        services.AddScoped<IEmailQueue, HangfireEmailQueue>();
+
+        var connectionString = configuration.GetConnectionString("DefaultConnection")
+            ?? throw new InvalidOperationException("Database connection string 'DefaultConnection' is missing.");
+
+        // Registered per app instead of Hangfire's static defaults, so parallel test hosts don't share them.
+        var storageOptions = new PostgreSqlStorageOptions { QueuePollInterval = TimeSpan.FromSeconds(1) };
+        services.AddSingleton<JobStorage>(_ =>
+            new PostgreSqlStorage(new NpgsqlConnectionFactory(connectionString, storageOptions), storageOptions));
+        services.AddSingleton<JobActivator>(sp =>
+            new AspNetCoreJobActivator(sp.GetRequiredService<IServiceScopeFactory>()));
+
+        services.AddHangfire(config => config
+            .UseSimpleAssemblyNameTypeSerializer()
+            .UseRecommendedSerializerSettings());
+        services.AddHangfireServer(options => options.WorkerCount = 2);
     }
 
     private static void AddPersistence(this IServiceCollection services, IConfiguration configuration)
@@ -74,6 +91,7 @@ public static class DependencyInjection
         services.AddScoped<IInvoiceRepository, InvoiceRepository>();
         services.AddScoped<IPaymentRepository, PaymentRepository>();
         services.AddScoped<IReportRepository, ReportRepository>();
+        services.AddScoped<INotificationRepository, NotificationRepository>();
     }
 
     private static void AddIdentityServices(this IServiceCollection services)

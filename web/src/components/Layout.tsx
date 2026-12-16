@@ -4,6 +4,7 @@ import { hasAnyRole, Roles } from '../auth/roles'
 import type { Tenant } from '../lib/types'
 import { useFetch } from '../lib/useFetch'
 import type { TenantContext } from '../lib/useTenant'
+import NotificationBell from './NotificationBell'
 
 export default function Layout() {
   const { session, signOut } = useAuth()
@@ -31,6 +32,7 @@ export default function Layout() {
           {isAdmin && <NavLink to="/settings">Settings</NavLink>}
         </nav>
         <div className="right">
+          <NotificationBell />
           {session?.roles.map(role => (
             <span key={role} className="badge">
               {role}

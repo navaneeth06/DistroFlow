@@ -7,6 +7,15 @@ export type Paged<T> = {
   totalCount: number
 }
 
+// Not "Notification": that name is the browser's own notification API.
+export type AppNotification = {
+  id: string
+  message: string
+  link: string | null
+  createdAtUtc: string
+  isRead: boolean
+}
+
 export type Product = {
   id: string
   sku: string

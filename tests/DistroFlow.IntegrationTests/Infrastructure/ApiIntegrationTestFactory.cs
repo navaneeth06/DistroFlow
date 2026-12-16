@@ -39,6 +39,8 @@ public class ApiIntegrationTestFactory
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        builder.UseSetting("ConnectionStrings:DefaultConnection", ConnectionString);
+
         builder.UseSetting("Jwt:SigningKey", JwtSigningKey);
 
         // Every test request comes from the same "IP", so the real limit would trip other tests.
@@ -48,12 +50,6 @@ public class ApiIntegrationTestFactory
 
         builder.ConfigureServices(services =>
         {
-            services.RemoveAll<DbContextOptions<AppDbContext>>();
-            services.RemoveAll<AppDbContext>();
-
-            services.AddDbContext<AppDbContext>(options =>
-                options.UseNpgsql(_postgres.GetConnectionString()));
-
             services.RemoveAll<IEmailSender>();
             services.AddSingleton<IEmailSender>(Emails);
         });

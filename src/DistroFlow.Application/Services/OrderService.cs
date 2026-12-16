@@ -1,3 +1,4 @@
+using System.Globalization;
 using DistroFlow.Application.Common;
 using DistroFlow.Application.DTOs.Common;
 using DistroFlow.Application.DTOs.Orders;
@@ -6,6 +7,7 @@ using DistroFlow.Application.Interfaces.Identity;
 using DistroFlow.Application.Interfaces.Persistence;
 using DistroFlow.Application.Interfaces.Repositories;
 using DistroFlow.Application.Interfaces.Services;
+using DistroFlow.Domain.Constants;
 using DistroFlow.Domain.Entities;
 using DistroFlow.Domain.Pricing;
 
@@ -13,6 +15,8 @@ namespace DistroFlow.Application.Services;
 
 public class OrderService : IOrderService
 {
+    private static readonly CultureInfo IndianFormat = CultureInfo.GetCultureInfo("en-IN");
+
     private readonly IOrderRepository _orderRepository;
     private readonly IInvoiceRepository _invoiceRepository;
     private readonly IRetailerRepository _retailerRepository;
@@ -22,6 +26,7 @@ public class OrderService : IOrderService
     private readonly ITenantRepository _tenantRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICurrentTenant _currentTenant;
+    private readonly INotificationService _notificationService;
 
     public OrderService(
         IOrderRepository orderRepository,
@@ -32,7 +37,8 @@ public class OrderService : IOrderService
         ISchemeRepository schemeRepository,
         ITenantRepository tenantRepository,
         IUnitOfWork unitOfWork,
-        ICurrentTenant currentTenant)
+        ICurrentTenant currentTenant,
+        INotificationService notificationService)
     {
         _orderRepository = orderRepository;
         _invoiceRepository = invoiceRepository;
@@ -43,6 +49,7 @@ public class OrderService : IOrderService
         _tenantRepository = tenantRepository;
         _unitOfWork = unitOfWork;
         _currentTenant = currentTenant;
+        _notificationService = notificationService;
     }
 
     public async Task<PagedResult<OrderResponse>> ListAsync(
@@ -101,6 +108,8 @@ public class OrderService : IOrderService
         if (next == OrderStatus.Dispatched)
             await IssueInvoiceAsync(order, cancellationToken);
 
+        await NotifyMovedAsync(order, next, cancellationToken);
+
         await transaction.CommitAsync(cancellationToken);
 
         return MapToDetails(order);
@@ -157,24 +166,97 @@ public class OrderService : IOrderService
 
         // Sorted by product so two orders always take row locks in the same order and can't deadlock.
         // Any failure returns before the commit, so the transaction rolls back earlier reservations too.
+        var ranLow = new List<Product>();
         foreach (var line in order.Lines.OrderBy(l => l.ProductId))
         {
             var needed = line.Quantity + line.FreeQuantity;
-            if (!await _productRepository.TryReserveStockAsync(line.ProductId, needed, cancellationToken))
-            {
-                var current = await _productRepository.GetByIdReadOnlyAsync(line.ProductId, cancellationToken);
+            var reserved = await _productRepository.TryReserveStockAsync(line.ProductId, needed, cancellationToken);
+
+            // Our UPDATE holds the row lock until commit, so this read can't see another order's change.
+            var current = await _productRepository.GetByIdReadOnlyAsync(line.ProductId, cancellationToken);
+            if (!reserved)
                 return OrderErrors.OutOfStock(line.Sku, current?.StockAvailable ?? 0, needed);
-            }
+
+            if (current!.JustRanLow(needed))
+                ranLow.Add(current);
         }
 
         // Taken last: it locks the tenant row, so keep that lock as short as possible.
         order.Number = await _tenantRepository.NextOrderNumberAsync(tenantId, cancellationToken);
 
         _orderRepository.Add(order);
+
+        var placedBy = await _notificationService.CurrentEmployeeNameAsync(cancellationToken) is { } name
+            ? $"placed by {name}"
+            : "placed through the order link";
+        var productCount = order.Lines.Count == 1 ? "1 product" : $"{order.Lines.Count} products";
+
+        var notices = new List<Notice>
+        {
+            await NotifyAsync(
+                tenantId,
+                [EmployeeRoles.Approver, EmployeeRoles.Administrator],
+                $"New order {order.OrderNumber} from {retailer.Name}: {Money(order.Total)}, {productCount}, {placedBy}",
+                $"/orders/{order.Id}",
+                cancellationToken)
+        };
+
+        foreach (var product in ranLow)
+        {
+            notices.Add(await NotifyAsync(
+                tenantId,
+                [EmployeeRoles.DispatchStaff, EmployeeRoles.Administrator],
+                $"Low stock: {product.Name} ({product.Sku}) has {product.StockAvailable} left",
+                $"/products/{product.Id}/edit",
+                cancellationToken));
+        }
+
         await _unitOfWork.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
+        // After the commit, so a rejected order never sends an email.
+        foreach (var notice in notices)
+            await _notificationService.EmailAsync(notice.Recipients, notice.Message, notice.Link, cancellationToken);
+
         return MapToDetails(order);
+    }
+
+    private static string Money(decimal amount) => amount.ToString("C", IndianFormat);
+
+    private sealed record Notice(IReadOnlyList<StaffContact> Recipients, string Message, string Link);
+
+    private async Task<Notice> NotifyAsync(
+        Guid tenantId,
+        string[] roles,
+        string message,
+        string link,
+        CancellationToken cancellationToken)
+    {
+        var recipients = await _notificationService.AddForRolesAsync(tenantId, roles, message, link, cancellationToken);
+        return new Notice(recipients, message, link);
+    }
+
+    // Bell only, no email: approvals and cancellations happen many times a day.
+    private async Task NotifyMovedAsync(Order order, OrderStatus next, CancellationToken cancellationToken)
+    {
+        string[] roles = next switch
+        {
+            OrderStatus.Approved => [EmployeeRoles.DispatchStaff, EmployeeRoles.Administrator],
+            OrderStatus.Cancelled => [EmployeeRoles.SalesStaff, EmployeeRoles.DispatchStaff, EmployeeRoles.Administrator],
+            _ => []
+        };
+
+        if (roles.Length == 0)
+            return;
+
+        var retailer = await _retailerRepository.GetByIdReadOnlyAsync(order.RetailerId, cancellationToken)
+            ?? throw new InvalidOperationException($"Retailer {order.RetailerId} not found.");
+        var by = await _notificationService.CurrentEmployeeNameAsync(cancellationToken) is { } name ? $" by {name}" : "";
+
+        var message = $"Order {order.OrderNumber} for {retailer.Name} ({Money(order.Total)}) " +
+                      $"was {next.ToString().ToLowerInvariant()}{by}";
+        await _notificationService.AddForRolesAsync(order.TenantId, roles, message, $"/orders/{order.Id}", cancellationToken);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
     }
 
     // Same transaction as the dispatch: either the goods leave and are invoiced, or neither happens.

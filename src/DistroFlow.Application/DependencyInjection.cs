@@ -20,6 +20,7 @@ public static class DependencyInjection
         services.AddScoped<IPaymentService, PaymentService>();
         services.AddScoped<IReportService, ReportService>();
         services.AddScoped<IShopService, ShopService>();
+        services.AddScoped<INotificationService, NotificationService>();
 
         return services;
     }
