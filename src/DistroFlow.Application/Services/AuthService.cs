@@ -17,26 +17,46 @@ public class AuthService : IAuthService
     private readonly IIdentityService _identityService;
     private readonly ITokenService _tokenService;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly INotificationService _notificationService;
 
     public AuthService(
         ITenantRepository tenantRepository,
         IEmployeeRepository employeeRepository,
         IIdentityService identityService,
         ITokenService tokenService,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        INotificationService notificationService)
     {
         _tenantRepository = tenantRepository;
         _employeeRepository = employeeRepository;
         _identityService = identityService;
         _tokenService = tokenService;
         _unitOfWork = unitOfWork;
+        _notificationService = notificationService;
     }
 
-    public Task<Result> SetPasswordAsync(
+    public async Task<Result> SetPasswordAsync(
         SetPasswordRequest request,
-        CancellationToken cancellationToken = default) =>
-        _identityService.SetInitialPasswordAsync(
-            request.UserId!.Value, request.Token, request.NewPassword, cancellationToken);
+        CancellationToken cancellationToken = default)
+    {
+        var userId = request.UserId!.Value;
+
+        await using var transaction = await _unitOfWork.BeginTransactionAsync(cancellationToken);
+
+        var result = await _identityService.SetInitialPasswordAsync(userId, request.Token, request.NewPassword, cancellationToken);
+        if (!result.IsSuccess)
+            return result;
+
+        var employee = await _employeeRepository.GetForLoginByUserIdAsync(userId, cancellationToken)
+            ?? throw new InvalidOperationException($"Login {userId} has no employee.");
+
+        await _notificationService.AddForRolesAsync(
+            employee.TenantId, [EmployeeRoles.Administrator], $"{employee.FullName} joined the team", $"/employees/{employee.Id}", cancellationToken);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return Result.Success();
+    }
 
     public async Task<Result<LoginResponse>> LoginAsync(
         LoginRequest request,

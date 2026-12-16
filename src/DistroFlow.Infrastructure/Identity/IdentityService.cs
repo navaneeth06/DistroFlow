@@ -161,10 +161,10 @@ public class IdentityService : IIdentityService
     {
         var normalizedRoles = roles.Select(r => _userManager.NormalizeName(r)).ToList();
 
-        // Logins have no tenant query filter, so filter by tenant here.
+        // Filtered by the tenant passed in, not the request's: set-password runs before login, with no tenant.
         return await (
                 from user in _dbContext.Users
-                join employee in _dbContext.Employees on user.Id equals employee.UserId
+                join employee in _dbContext.Employees.IgnoreQueryFilters() on user.Id equals employee.UserId
                 where user.TenantId == tenantId
                       && user.IsActive
                       && _dbContext.UserRoles.Any(ur => ur.UserId == user.Id

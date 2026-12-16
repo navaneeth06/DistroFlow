@@ -25,6 +25,7 @@ public class EmployeeService : IEmployeeService
     private readonly ICurrentTenant _currentTenant;
     private readonly IEmailQueue _emailQueue;
     private readonly FrontendOptions _frontend;
+    private readonly INotificationService _notificationService;
 
     public EmployeeService(
         IEmployeeRepository employeeRepository,
@@ -33,7 +34,8 @@ public class EmployeeService : IEmployeeService
         IUnitOfWork unitOfWork,
         ICurrentTenant currentTenant,
         IEmailQueue emailQueue,
-        IOptions<FrontendOptions> frontendOptions)
+        IOptions<FrontendOptions> frontendOptions,
+        INotificationService notificationService)
     {
         _employeeRepository = employeeRepository;
         _tenantRepository = tenantRepository;
@@ -42,6 +44,7 @@ public class EmployeeService : IEmployeeService
         _currentTenant = currentTenant;
         _emailQueue = emailQueue;
         _frontend = frontendOptions.Value;
+        _notificationService = notificationService;
     }
 
     public async Task<PagedResult<EmployeeResponse>> ListAsync(
@@ -214,8 +217,18 @@ public class EmployeeService : IEmployeeService
 
         employee.Deactivate(DateTime.UtcNow);
         await _identityService.SetLoginActiveAsync(userId, isActive: false, cancellationToken);
+        await _notificationService.AddForRolesAsync(
+            tenantId, [EmployeeRoles.Administrator], $"{employee.FullName} was deactivated", $"/employees/{employee.Id}", cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+
+        // They can't sign in to see a bell, so tell them by email.
+        if (login?.Email is { } email)
+        {
+            var tenant = await _tenantRepository.GetByIdReadOnlyAsync(tenantId, cancellationToken)
+                ?? throw new InvalidOperationException($"Tenant {tenantId} not found.");
+            await _emailQueue.QueueAsync(AccessRemovedEmail.Create(email, employee.FullName, tenant.Name), cancellationToken);
+        }
 
         return MapToResponse(employee, login);
     }
