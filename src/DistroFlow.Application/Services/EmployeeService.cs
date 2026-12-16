@@ -250,6 +250,31 @@ public class EmployeeService : IEmployeeService
         return MapToResponse(employee, await LoadLoginAsync(userId, cancellationToken));
     }
 
+    public async Task<Result<EmployeeResponse>> AnonymiseAsync(
+        Guid employeeId,
+        CancellationToken cancellationToken = default)
+    {
+        // No tenant lock: only deactivated employees, so it can't remove an active administrator.
+        await using var transaction = await _unitOfWork.BeginTransactionAsync(cancellationToken);
+
+        var employee = await _employeeRepository.GetByIdAsync(employeeId, cancellationToken);
+        if (employee is null)
+            return EmployeeErrors.NotFound;
+
+        if (employee.Status == EmployeeStatus.Anonymised || employee.UserId is not { } userId)
+            return EmployeeErrors.Anonymised;
+
+        if (employee.Status == EmployeeStatus.Active)
+            return EmployeeErrors.DeactivateFirst;
+
+        employee.Anonymise(DateTime.UtcNow);
+        await _identityService.DeleteUserAsync(userId, cancellationToken);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return MapToResponse(employee, login: null);
+    }
+
     public async Task<Result> ResendInviteAsync(
         Guid employeeId,
         CancellationToken cancellationToken = default)

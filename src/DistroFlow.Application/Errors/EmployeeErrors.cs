@@ -15,6 +15,9 @@ public static class EmployeeErrors
     public static readonly Error Anonymised =
         Error.Conflict("This employee's personal data was erased, so they can no longer be changed.");
 
+    public static readonly Error DeactivateFirst =
+        Error.Conflict("Deactivate this employee before erasing their personal data.");
+
     public static readonly Error LastAdministrator = Error.Conflict(
         "This is the last active Administrator. Make someone else an Administrator first.");
 

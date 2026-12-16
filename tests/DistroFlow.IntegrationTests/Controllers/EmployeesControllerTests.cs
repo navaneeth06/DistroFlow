@@ -366,13 +366,8 @@ public class EmployeesControllerTests : IClassFixture<ApiIntegrationTestFactory>
     {
         var a = await TestAuth.RegisterAndLoginAsync(_anonymous);
         var (employeeId, _) = await InviteAsync(a);
-        await using (var scope = _factory.Services.CreateAsyncScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            var employee = await db.Employees.IgnoreQueryFilters().SingleAsync(e => e.Id == employeeId);
-            employee.Anonymise(DateTime.UtcNow);
-            await db.SaveChangesAsync();
-        }
+        await AsAdmin(a).PostAsync($"{EmployeesUrl}/{employeeId}/deactivate", null);
+        await AsAdmin(a).PostAsync($"{EmployeesUrl}/{employeeId}/anonymise", null);
 
         var response = await AsAdmin(a).PutAsJsonAsync($"{EmployeesUrl}/{employeeId}", new { fullName = "Back Again" });
 

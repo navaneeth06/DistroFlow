@@ -130,6 +130,12 @@ public class IdentityService : IIdentityService
         return Result.Success();
     }
 
+    public async Task DeleteUserAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        var user = await FindRequiredUserAsync(userId);
+        EnsureSucceeded(await _userManager.DeleteAsync(user), "delete", userId);
+    }
+
     public async Task<int> CountActiveAdministratorsAsync(
         Guid tenantId,
         CancellationToken cancellationToken = default)

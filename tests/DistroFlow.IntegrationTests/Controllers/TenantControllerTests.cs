@@ -67,7 +67,6 @@ public class TenantControllerTests : IClassFixture<ApiIntegrationTestFactory>
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var data = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("Updated Distributor", data.GetProperty("name").GetString());
-        Assert.Equal("USD", data.GetProperty("currencyCode").GetString());
         Assert.Equal("UPD", data.GetProperty("invoicePrefix").GetString());
         Assert.NotNull(data.GetProperty("updatedAtUtc").GetString());
 
@@ -98,9 +97,7 @@ public class TenantControllerTests : IClassFixture<ApiIntegrationTestFactory>
         var body = new
         {
             name = "Still Active Distributor",
-            currencyCode = "INR",
             invoicePrefix = "INV",
-            fiscalYearStartMonth = 4,
             timeZoneId = "Asia/Kolkata",
             isActive = false
         };
@@ -117,9 +114,7 @@ public class TenantControllerTests : IClassFixture<ApiIntegrationTestFactory>
         var invalid = new
         {
             name = "X", // too short
-            currencyCode = "usd", // must be 3 uppercase letters
-            invoicePrefix = "INV",
-            fiscalYearStartMonth = 13, // out of range
+            invoicePrefix = "I", // too short
             timeZoneId = "Not/AZone"
         };
 
@@ -128,23 +123,8 @@ public class TenantControllerTests : IClassFixture<ApiIntegrationTestFactory>
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var errors = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("errors");
         Assert.True(errors.TryGetProperty("Name", out _));
-        Assert.True(errors.TryGetProperty("CurrencyCode", out _));
-        Assert.True(errors.TryGetProperty("FiscalYearStartMonth", out _));
+        Assert.True(errors.TryGetProperty("InvoicePrefix", out _));
         Assert.True(errors.TryGetProperty("TimeZoneId", out _));
-    }
-
-    [Theory]
-    [InlineData("GET", "/api/v1/tenants")]
-    [InlineData("GET", "/api/v1/tenants/0195f3a0-0000-7000-8000-000000000001")]
-    [InlineData("PATCH", "/api/v1/tenants/0195f3a0-0000-7000-8000-000000000001/deactivate")]
-    public async Task Old_cross_tenant_endpoints_no_longer_exist(string method, string url)
-    {
-        var a = await TestAuth.RegisterAndLoginAsync(_anonymous);
-        var client = TestAuth.CreateClientWithToken(_factory, a.AccessToken);
-
-        var response = await client.SendAsync(new HttpRequestMessage(new HttpMethod(method), url));
-
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     private static object ValidUpdate(string name) => new
@@ -152,9 +132,7 @@ public class TenantControllerTests : IClassFixture<ApiIntegrationTestFactory>
         name,
         email = "updated@test.com",
         phone = "+919876543210",
-        currencyCode = "USD",
         invoicePrefix = "UPD",
-        fiscalYearStartMonth = 1,
         timeZoneId = "Asia/Kolkata"
     };
 

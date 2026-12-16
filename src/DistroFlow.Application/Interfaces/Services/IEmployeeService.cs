@@ -28,6 +28,8 @@ public interface IEmployeeService
 
     Task<Result<EmployeeResponse>> ReactivateAsync(Guid employeeId, CancellationToken cancellationToken = default);
 
+    Task<Result<EmployeeResponse>> AnonymiseAsync(Guid employeeId, CancellationToken cancellationToken = default);
+
     Task<Result> ResendInviteAsync(
         Guid employeeId,
         CancellationToken cancellationToken = default);

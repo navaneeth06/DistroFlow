@@ -595,17 +595,9 @@ namespace DistroFlow.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("CurrencyCode")
-                        .IsRequired()
-                        .HasMaxLength(3)
-                        .HasColumnType("character varying(3)");
-
                     b.Property<string>("Email")
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)");
-
-                    b.Property<int>("FiscalYearStartMonth")
-                        .HasColumnType("integer");
 
                     b.Property<string>("InvoicePrefix")
                         .IsRequired()
@@ -644,10 +636,7 @@ namespace DistroFlow.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Tenants", t =>
-                        {
-                            t.HasCheckConstraint("CK_Tenants_FiscalYearStartMonth", "\"FiscalYearStartMonth\" BETWEEN 1 AND 12");
-                        });
+                    b.ToTable("Tenants");
                 });
 
             modelBuilder.Entity("DistroFlow.Infrastructure.Identity.ApplicationUser", b =>

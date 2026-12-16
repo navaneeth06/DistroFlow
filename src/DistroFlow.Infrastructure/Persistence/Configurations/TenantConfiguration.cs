@@ -21,10 +21,6 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
         builder.Property(t => t.Phone)
             .HasMaxLength(20);
 
-        builder.Property(t => t.CurrencyCode)
-            .HasMaxLength(3)
-            .IsRequired();
-
         builder.Property(t => t.InvoicePrefix)
             .HasMaxLength(10)
             .IsRequired();
@@ -42,10 +38,5 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
         builder.Property(t => t.UpdatedAtUtc);
 
         builder.Property(t => t.LogoKey).HasMaxLength(100);
-
-        builder.ToTable(table =>
-            table.HasCheckConstraint(
-                "CK_Tenants_FiscalYearStartMonth",
-                "\"FiscalYearStartMonth\" BETWEEN 1 AND 12"));
     }
 }
