@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
+import AddressFields from '../components/AddressFields'
 import AuthLayout from '../components/AuthLayout'
 import PasswordInput from '../components/PasswordInput'
 import { errorMessage, request } from '../lib/api'
@@ -9,6 +10,7 @@ export default function RegisterPage() {
   const { session, signIn } = useAuth()
   const navigate = useNavigate()
   const [businessName, setBusinessName] = useState('')
+  const [address, setAddress] = useState({ addressLine: '', city: '', state: '', pinCode: '' })
   const [ownerFullName, setOwnerFullName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -30,7 +32,7 @@ export default function RegisterPage() {
     setSubmitting(true)
     try {
       // The time zone defaults to India (Asia/Kolkata) on the server and can be changed in Settings.
-      await request('/auth/register', { method: 'POST', body: { businessName, ownerFullName, email, password } })
+      await request('/auth/register', { method: 'POST', body: { businessName, ...address, ownerFullName, email, password } })
       await signIn(email, password)
       navigate('/dashboard', { replace: true })
     } catch (err) {
@@ -49,6 +51,7 @@ export default function RegisterPage() {
           <span>Business name</span>
           <input value={businessName} onChange={e => setBusinessName(e.target.value)} required minLength={2} autoFocus />
         </label>
+        <AddressFields value={address} onChange={setAddress} />
         <label>
           <span>Your name</span>
           <input value={ownerFullName} onChange={e => setOwnerFullName(e.target.value)} required minLength={2} />
@@ -56,6 +59,7 @@ export default function RegisterPage() {
         <label>
           <span>Work email</span>
           <input type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} required />
+          <small className="muted">Also saved as your business email. You can change it later in Settings.</small>
         </label>
         <label>
           <span>Password</span>

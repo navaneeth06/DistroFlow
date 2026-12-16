@@ -125,6 +125,10 @@ export type Tenant = {
   name: string
   email: string | null
   phone: string | null
+  addressLine: string | null
+  city: string | null
+  state: string | null
+  pinCode: string | null
   invoicePrefix: string
   timeZoneId: string
   logoUrl: string | null

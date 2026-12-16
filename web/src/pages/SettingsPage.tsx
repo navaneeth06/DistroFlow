@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import AddressFields from '../components/AddressFields'
 import ImageUploadPanel from '../components/ImageUploadPanel'
 import { errorMessage, request } from '../lib/api'
 import type { Tenant } from '../lib/types'
@@ -41,6 +42,12 @@ function BusinessForm({ tenant, onSaved }: { tenant: Tenant; onSaved: () => void
   const [name, setName] = useState(tenant.name)
   const [email, setEmail] = useState(tenant.email ?? '')
   const [phone, setPhone] = useState(tenant.phone ?? '')
+  const [address, setAddress] = useState({
+    addressLine: tenant.addressLine ?? '',
+    city: tenant.city ?? '',
+    state: tenant.state ?? '',
+    pinCode: tenant.pinCode ?? '',
+  })
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -57,8 +64,9 @@ function BusinessForm({ tenant, onSaved }: { tenant: Tenant; onSaved: () => void
         method: 'PUT',
         body: {
           name,
-          email: email.trim() || null,
+          email,
           phone: phone.trim() || null,
+          ...address,
           invoicePrefix,
           timeZoneId,
         },
@@ -81,14 +89,15 @@ function BusinessForm({ tenant, onSaved }: { tenant: Tenant; onSaved: () => void
       </label>
       <div className="row">
         <label className="grow">
-          <span>Email (optional)</span>
-          <input type="email" value={email} onChange={e => setEmail(e.target.value)} maxLength={255} />
+          <span>Email</span>
+          <input type="email" value={email} onChange={e => setEmail(e.target.value)} required maxLength={255} />
         </label>
         <label className="grow">
           <span>Phone (optional)</span>
           <input type="tel" value={phone} onChange={e => setPhone(e.target.value)} placeholder="+919876543210" />
         </label>
       </div>
+      <AddressFields value={address} onChange={setAddress} />
       {error && <p className="error">{error}</p>}
       {saved && <p className="muted">Saved.</p>}
       <div className="actions">
