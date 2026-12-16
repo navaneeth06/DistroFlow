@@ -12,6 +12,7 @@ using Hangfire;
 using Hangfire.AspNetCore;
 using Hangfire.PostgreSql;
 using Hangfire.PostgreSql.Factories;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -115,6 +116,12 @@ public static class DependencyInjection
 
         services.Configure<DataProtectionTokenProviderOptions>(options =>
             options.TokenLifespan = TimeSpan.FromDays(3));
+
+        // Invite links are protected with these keys. Kept in the database, not the container's disk,
+        // so a redeploy or a second instance can still read links that were already emailed.
+        services.AddDataProtection()
+            .SetApplicationName("DistroFlow")
+            .PersistKeysToDbContext<AppDbContext>();
 
         services.AddScoped<IIdentityService, IdentityService>();
     }

@@ -1,13 +1,14 @@
 using DistroFlow.Application.Interfaces.Identity;
 using DistroFlow.Domain.Entities;
 using DistroFlow.Infrastructure.Identity;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace DistroFlow.Infrastructure.Persistence;
 
-public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>
+public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>, IDataProtectionKeyContext
 {
     public DbSet<Tenant> Tenants => Set<Tenant>();
 
@@ -32,6 +33,10 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid
     public DbSet<Payment> Payments => Set<Payment>();
 
     public DbSet<Notification> Notifications => Set<Notification>();
+
+    // ASP.NET Data Protection key ring, shared by every instance of the API.
+    // The framework's own table: its int id is the one exception to "GUID ids everywhere".
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     private readonly ICurrentTenant _currentTenant;
 
