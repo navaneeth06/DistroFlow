@@ -1,3 +1,4 @@
+using System.Globalization;
 using DistroFlow.Application.Common;
 using DistroFlow.Application.DTOs.Common;
 using DistroFlow.Application.DTOs.Orders;
@@ -6,6 +7,7 @@ using DistroFlow.Application.Interfaces.Identity;
 using DistroFlow.Application.Interfaces.Persistence;
 using DistroFlow.Application.Interfaces.Repositories;
 using DistroFlow.Application.Interfaces.Services;
+using DistroFlow.Domain.Constants;
 using DistroFlow.Domain.Entities;
 using DistroFlow.Domain.Pricing;
 
@@ -13,6 +15,8 @@ namespace DistroFlow.Application.Services;
 
 public class OrderService : IOrderService
 {
+    private static readonly CultureInfo IndianFormat = CultureInfo.GetCultureInfo("en-IN");
+
     private readonly IOrderRepository _orderRepository;
     private readonly IInvoiceRepository _invoiceRepository;
     private readonly IRetailerRepository _retailerRepository;
@@ -22,6 +26,7 @@ public class OrderService : IOrderService
     private readonly ITenantRepository _tenantRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICurrentTenant _currentTenant;
+    private readonly INotificationService _notificationService;
 
     public OrderService(
         IOrderRepository orderRepository,
@@ -32,7 +37,8 @@ public class OrderService : IOrderService
         ISchemeRepository schemeRepository,
         ITenantRepository tenantRepository,
         IUnitOfWork unitOfWork,
-        ICurrentTenant currentTenant)
+        ICurrentTenant currentTenant,
+        INotificationService notificationService)
     {
         _orderRepository = orderRepository;
         _invoiceRepository = invoiceRepository;
@@ -43,6 +49,7 @@ public class OrderService : IOrderService
         _tenantRepository = tenantRepository;
         _unitOfWork = unitOfWork;
         _currentTenant = currentTenant;
+        _notificationService = notificationService;
     }
 
     public async Task<PagedResult<OrderResponse>> ListAsync(
@@ -171,8 +178,16 @@ public class OrderService : IOrderService
         order.Number = await _tenantRepository.NextOrderNumberAsync(tenantId, cancellationToken);
 
         _orderRepository.Add(order);
+
+        var message = $"New order {order.OrderNumber} from {retailer.Name}: {order.Total.ToString("C", IndianFormat)}";
+        var link = $"/orders/{order.Id}";
+        var recipients = await _notificationService.AddForRolesAsync(
+            tenantId, [EmployeeRoles.Approver, EmployeeRoles.Administrator], message, link, cancellationToken);
+
         await _unitOfWork.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+
+        await _notificationService.EmailAsync(recipients, message, link, cancellationToken);
 
         return MapToDetails(order);
     }

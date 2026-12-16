@@ -154,6 +154,25 @@ public class IdentityService : IIdentityService
             .CountAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<StaffContact>> ListActiveStaffInRolesAsync(
+        Guid tenantId,
+        IReadOnlyCollection<string> roles,
+        CancellationToken cancellationToken = default)
+    {
+        var normalizedRoles = roles.Select(r => _userManager.NormalizeName(r)).ToList();
+
+        // Logins have no tenant query filter, so filter by tenant here.
+        return await (
+                from user in _dbContext.Users
+                join employee in _dbContext.Employees on user.Id equals employee.UserId
+                where user.TenantId == tenantId
+                      && user.IsActive
+                      && _dbContext.UserRoles.Any(ur => ur.UserId == user.Id
+                          && _dbContext.Roles.Any(r => r.Id == ur.RoleId && normalizedRoles.Contains(r.NormalizedName!)))
+                select new StaffContact(employee.Id, user.Email!))
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<bool> HasPasswordAsync(
         Guid userId,
         CancellationToken cancellationToken = default)

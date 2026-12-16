@@ -49,6 +49,12 @@ public interface IIdentityService
         Guid tenantId,
         CancellationToken cancellationToken = default);
 
+    // Active employees with at least one of the roles, each listed once.
+    Task<IReadOnlyList<StaffContact>> ListActiveStaffInRolesAsync(
+        Guid tenantId,
+        IReadOnlyCollection<string> roles,
+        CancellationToken cancellationToken = default);
+
     Task<bool> HasPasswordAsync(
         Guid userId,
         CancellationToken cancellationToken = default);

@@ -5,6 +5,8 @@ namespace DistroFlow.Application.Interfaces.Repositories;
 
 public interface INotificationRepository
 {
+    void AddRange(IEnumerable<Notification> notifications);
+
     // Newest first.
     Task<PagedResult<Notification>> ListAsync(Guid employeeId, int page, int pageSize, CancellationToken cancellationToken = default);
 

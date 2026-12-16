@@ -15,6 +15,9 @@ public class NotificationRepository : INotificationRepository
         _dbContext = dbContext;
     }
 
+    public void AddRange(IEnumerable<Notification> notifications) =>
+        _dbContext.Notifications.AddRange(notifications);
+
     public Task<PagedResult<Notification>> ListAsync(
         Guid employeeId,
         int page,
