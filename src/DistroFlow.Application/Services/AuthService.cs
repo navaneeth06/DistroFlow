@@ -106,6 +106,12 @@ public class AuthService : IAuthService
         var tenant = new Tenant
         {
             Name = request.BusinessName.Trim(),
+            // The owner's email starts as the business email; Settings can change it.
+            Email = request.Email.Trim(),
+            AddressLine = request.AddressLine.Trim(),
+            City = request.City.Trim(),
+            State = request.State,
+            PinCode = request.PinCode,
             TimeZoneId = request.TimeZoneId.Trim(),
             CreatedAtUtc = now
         };

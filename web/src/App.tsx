@@ -7,6 +7,7 @@ import EmployeePage from './pages/EmployeePage'
 import EmployeesPage from './pages/EmployeesPage'
 import InviteEmployeePage from './pages/InviteEmployeePage'
 import LoginPage from './pages/LoginPage'
+import RegisterPage from './pages/RegisterPage'
 import OrderPage from './pages/OrderPage'
 import OrdersPage from './pages/OrdersPage'
 import PlaceOrderPage from './pages/PlaceOrderPage'
@@ -28,6 +29,7 @@ export default function App() {
       <AuthProvider>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
           <Route path="/set-password" element={<SetPasswordPage />} />
           <Route path="/order/:token" element={<ShopPage />} />
           <Route

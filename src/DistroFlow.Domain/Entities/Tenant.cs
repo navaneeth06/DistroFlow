@@ -10,6 +10,15 @@ public class Tenant
 
     public string? Phone { get; set; }
 
+    // Null only for distributors who signed up before the address was required.
+    public string? AddressLine { get; set; }
+
+    public string? City { get; set; }
+
+    public string? State { get; set; }
+
+    public string? PinCode { get; set; }
+
     public string InvoicePrefix { get; set; } = "INV";
 
     public string TimeZoneId { get; set; } = "Asia/Kolkata";

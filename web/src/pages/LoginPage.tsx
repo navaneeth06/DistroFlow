@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
-import { Navigate, useLocation, useNavigate } from 'react-router'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
 import AuthLayout from '../components/AuthLayout'
+import PasswordInput from '../components/PasswordInput'
 import { errorMessage } from '../lib/api'
 
 export default function LoginPage() {
@@ -41,13 +42,16 @@ export default function LoginPage() {
         </label>
         <label>
           <span>Password</span>
-          <input type="password" value={password} onChange={e => setPassword(e.target.value)} required />
+          <PasswordInput value={password} onChange={e => setPassword(e.target.value)} required />
         </label>
         {error && <p className="error">{error}</p>}
         <button type="submit" disabled={submitting}>
           {submitting ? 'Signing in…' : 'Sign in'}
         </button>
       </form>
+      <p className="auth-switch muted">
+        New distributor? <Link to="/register">Create an account</Link>
+      </p>
       <p className="muted small">Ordering as a shop? Open the link your distributor sent you.</p>
     </AuthLayout>
   )

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import AuthLayout from '../components/AuthLayout'
+import PasswordInput from '../components/PasswordInput'
 import { errorMessage, request } from '../lib/api'
 
 // Opened from the invite email: /set-password?userId=...&token=...
@@ -60,8 +61,7 @@ export default function SetPasswordPage() {
         <p className="muted">At least 8 characters, with upper and lower case letters, a number and a symbol.</p>
         <label>
           <span>New password</span>
-          <input
-            type="password"
+          <PasswordInput
             autoComplete="new-password"
             value={password}
             onChange={e => setPassword(e.target.value)}
@@ -72,8 +72,7 @@ export default function SetPasswordPage() {
         </label>
         <label>
           <span>Confirm password</span>
-          <input
-            type="password"
+          <PasswordInput
             autoComplete="new-password"
             value={confirmPassword}
             onChange={e => setConfirmPassword(e.target.value)}

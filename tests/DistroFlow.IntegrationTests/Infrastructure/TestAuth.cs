@@ -29,6 +29,10 @@ public static class TestAuth
         {
             businessName,
             timeZoneId = "Asia/Kolkata",
+            addressLine = "12 MG Road",
+            city = "Bengaluru",
+            state = "Karnataka",
+            pinCode = "560001",
             ownerFullName = "Ravi Sharma",
             email,
             password = Password

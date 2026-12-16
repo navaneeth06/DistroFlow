@@ -565,6 +565,36 @@ select:focus {
   box-shadow: 0 0 0 3px rgb(5 104 63 / 0.15);
 }
 
+/* The Show/Hide button sits inside the password box. */
+.password-field {
+  position: relative;
+  display: block;
+  margin: 0;
+  font-weight: 400;
+}
+
+.password-field input {
+  padding-right: 64px;
+}
+
+.password-field button.password-toggle,
+.login-form .password-field button.password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  width: auto;
+  padding: 2px 8px;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font-size: 13px;
+  transform: translateY(-50%);
+}
+
+.password-field button.password-toggle:hover {
+  background: var(--bg);
+}
+
 .form {
   max-width: 640px;
 }
@@ -724,6 +754,16 @@ button.secondary:disabled:hover {
 .login-form button {
   width: 100%;
   padding: 8px 14px;
+}
+
+.login-form .auth-switch {
+  margin: 16px 0 0;
+}
+
+.login-form label small {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
 }
 
 .login-form .small {

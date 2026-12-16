@@ -12,6 +12,11 @@ services:
       - "127.0.0.1:5433:5432"
     volumes:
       - distroflow_pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U distroflow -d distroflow_dev"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
   # Local email catcher: the API sends to localhost:1025; read the emails at http://localhost:8025.
   # It never delivers to real inboxes, so it is for development only.
@@ -23,5 +28,29 @@ services:
       - "127.0.0.1:1025:1025"   # SMTP
       - "127.0.0.1:8025:8025"   # web UI
 
+  # The whole app in one container, like production: docker compose --profile app up --build
+  # Then open http://localhost:8080. Uses its own "distroflow" database, not distroflow_dev.
+  app:
+    profiles: [app]
+    build: .
+    container_name: distroflow-app
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=distroflow;Username=distroflow;Password=${POSTGRES_PASSWORD}
+      Database__MigrateOnStartup: "true"
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:-}
+      Smtp__Host: mailpit
+      Smtp__Port: "1025"
+      Smtp__UseTls: "false"
+      Frontend__BaseUrl: http://localhost:8080
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - distroflow_media:/app/storage/media
+
 volumes:
   distroflow_pgdata:
+  distroflow_media:

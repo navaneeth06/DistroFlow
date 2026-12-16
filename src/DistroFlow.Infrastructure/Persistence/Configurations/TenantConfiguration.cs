@@ -21,6 +21,11 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
         builder.Property(t => t.Phone)
             .HasMaxLength(20);
 
+        builder.Property(t => t.AddressLine).HasMaxLength(200);
+        builder.Property(t => t.City).HasMaxLength(100);
+        builder.Property(t => t.State).HasMaxLength(50);
+        builder.Property(t => t.PinCode).HasMaxLength(6);
+
         builder.Property(t => t.InvoicePrefix)
             .HasMaxLength(10)
             .IsRequired();
@@ -30,7 +35,7 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
             .IsRequired();
 
         builder.Property(t => t.IsActive)
-    .IsRequired();
+            .IsRequired();
 
         builder.Property(t => t.CreatedAtUtc)
             .IsRequired();

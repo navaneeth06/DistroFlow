@@ -15,6 +15,22 @@ public class RegisterDistributorRequest
     public string TimeZoneId { get; set; } = "Asia/Kolkata";
 
     [Required]
+    [StringLength(200, MinimumLength = 3)]
+    public string AddressLine { get; set; } = string.Empty;
+
+    [Required]
+    [StringLength(100, MinimumLength = 2)]
+    public string City { get; set; } = string.Empty;
+
+    [Required]
+    [ValidIndianState]
+    public string State { get; set; } = string.Empty;
+
+    [Required]
+    [RegularExpression(@"^[1-9][0-9]{5}$", ErrorMessage = "PIN code must be 6 digits.")]
+    public string PinCode { get; set; } = string.Empty;
+
+    [Required]
     [StringLength(150, MinimumLength = 2)]
     public string OwnerFullName { get; set; } = string.Empty;
 

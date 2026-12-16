@@ -57,7 +57,16 @@ public class InvoiceTests : IClassFixture<ApiIntegrationTestFactory>
         var first = await PlaceApprovedAsync(setup, setup.Retailer, quantity: 1);
         await MoveAsync(setup, first, "dispatch");
 
-        var rename = await Admin(setup).PutAsJsonAsync("/api/v1/tenant", new { name = setup.Admin.BusinessName, invoicePrefix = "DT" });
+        var rename = await Admin(setup).PutAsJsonAsync("/api/v1/tenant", new
+        {
+            name = setup.Admin.BusinessName,
+            email = "owner@test.com",
+            invoicePrefix = "DT",
+            addressLine = "12 MG Road",
+            city = "Bengaluru",
+            state = "Karnataka",
+            pinCode = "560001"
+        });
         Assert.Equal(HttpStatusCode.OK, rename.StatusCode);
         var second = await PlaceApprovedAsync(setup, setup.Retailer, quantity: 1);
         await MoveAsync(setup, second, "dispatch");
